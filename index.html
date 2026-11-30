@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Vacantes">
+  <title>Vacantes Acto Público</title>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --app-header: #0f172a;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --muted: #94a3b8;
+      --border: #e2e8f0;
+
+      /* Tarjeta SOLO TI (Azulito suave) */
+      --soloti-card-bg: #eff6ff;
+      --soloti-card-border: #60a5fa;
+      --soloti-inner-bg: #dbeafe;
+      --soloti-inner-border: #93c5fd;
+      --soloti-banner-bg: #3b82f6;
+      --soloti-text-dark: #1e40af;
+
+      /* Tarjeta TI y DD (Verde) */
+      --tidd-card-bg: #f0fdf4;
+      --tidd-card-border: #22c55e;
+      --tidd-inner-bg: #dcfce7;
+      --tidd-inner-border: #86efac;
+      --tidd-banner-bg: #16a34a;
+      --tidd-text-dark: #166534;
+
+      /* Tarjeta Cubierta (Cerrada) */
+      --cov-card-bg: #e2e8f0;
+      --cov-card-border: #64748b;
+      --cov-inner-bg: #cbd5e1;
+      --cov-inner-border: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    .app-header {
+      background: var(--app-header);
+      color: #ffffff;
+      padding: 12px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+    }
+
+    .header-top {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-refresh {
+      grid-column: 1;
+      justify-self: start;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn-refresh:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.22); }
+    .refresh-icon { display: inline-block; line-height: 1; }
+    .btn-refresh.spinning .refresh-icon { animation: spinRefresh 0.7s linear infinite; }
+    .refresh-text { display: none; }
+    @media (min-width: 480px) { .refresh-text { display: inline; } }
+    @keyframes spinRefresh { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .app-title { grid-column: 2; text-align: center; }
+    .app-title h1 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      display: inline-block;
+      box-shadow: 0 0 8px #4ade80;
+      flex-shrink: 0;
+    }
+
+    .app-stats {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 0.74rem;
+      color: #cbd5e1;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .stat-pill.stat-active-free { background: rgba(34, 197, 94, 0.35); box-shadow: 0 0 0 1.5px #4ade80; color: #fff; }
+    .stat-pill.stat-active-cov { background: rgba(239, 68, 68, 0.38); box-shadow: 0 0 0 1.5px #f87171; color: #fff; }
+
+    .btn-admin-lock {
+      grid-column: 3;
+      justify-self: end;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn-admin-lock.unlocked { background: #f59e0b; color: #0f172a; border-color: #fbbf24; }
+
+    .refresh-toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 90;
+      white-space: nowrap;
+    }
+    .refresh-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .sticky-controls {
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      position: sticky;
+      top: 62px;
+      z-index: 40;
+    }
+
+    .controls-inner { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+    .search-wrapper { position: relative; display: flex; align-items: center; }
+    .search-icon { position: absolute; left: 12px; color: var(--muted); font-size: 0.9rem; pointer-events: none; }
+
+    .search-wrapper input {
+      width: 100%;
+      height: 40px;
+      padding: 0 36px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      font-size: 0.9rem;
+      text-align: center;
+      outline: none;
+    }
+    .search-wrapper input:focus { background: #fff; border-color: var(--primary); }
+
+    .btn-clear-search {
+      position: absolute;
+      right: 10px;
+      background: #cbd5e1;
+      color: #fff;
+      border: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .chips-scroll {
+      display: flex;
+      justify-content: safe center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 0;
+    }
+    .chips-scroll::-webkit-scrollbar { display: none; }
+
+    /* BARRA DE NIVELES / MODALIDADES CON COLOR */
+    .level-chip {
+      padding: 6px 13px;
+      border-radius: 20px;
+      border: 1.5px solid var(--chip-bd, #cbd5e1);
+      background: var(--chip-bg, #f8fafc);
+      color: var(--chip-fg, #334155);
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .level-chip:active { transform: scale(0.95); }
+    .level-chip.active {
+      background: var(--chip-active-bg, #0f172a);
+      border-color: var(--chip-active-bg, #0f172a);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .filter-pill.selected { background: var(--primary-light); border-color: var(--primary); color: var(--primary); font-weight: 700; }
+    .filter-pill.only-free-active { background: #dcfce7; border-color: #16a34a; color: #15803d; font-weight: 700; }
+    .filter-pill.only-covered-active { background: #fee2e2; border-color: #dc2626; color: #b91c1c; font-weight: 700; }
+    .filter-pill.my-picks-active { background: #fef3c7; border-color: #f59e0b; color: #b45309; font-weight: 800; }
+
+    .feed-container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 12px 48px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .results-wrapper { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .results-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .page-size-select {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 3px 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* PAGINACIÓN */
+    .pagination-bar {
+      width: 100%;
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 14px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .btn-page {
+      background: var(--app-header);
+      color: #ffffff;
+      border: none;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-page:disabled {
+      background: #e2e8f0;
+      color: #94a3b8;
+      cursor: default;
+    }
+    .btn-page:not(:disabled):active { transform: scale(0.96); }
+    .page-info {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    /* PANEL DE MIS ELECCIONES */
+    .my-picks-panel {
+      width: 100%;
+      background: #ffffff;
+      border: 2px solid #f59e0b;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.14);
+      text-align: center;
+    }
+    .my-picks-panel h3 { font-size: 1rem; font-weight: 800; color: #92400e; }
+    .conflict-box { width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 0.82rem; line-height: 1.4; text-align: left; }
+    .conflict-box.has-conflicts { background: #fef2f2; border: 1.5px solid #ef4444; color: #991b1b; }
+    .conflict-box.no-conflicts { background: #f0fdf4; border: 1.5px solid #22c55e; color: #166534; text-align: center; font-weight: 700; }
+    .conflict-box ul { margin-top: 6px; padding-left: 18px; }
+    .conflict-box li { margin-bottom: 4px; }
+    .my-picks-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+    .btn-download-xlsx {
+      background: #15803d;
+      color: #ffffff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px rgba(21, 128, 61, 0.28);
+    }
+    .btn-download-xlsx:active { transform: scale(0.97); }
+    .btn-clear-picks {
+      background: #fff;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .active-filters-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
+    .active-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #e2e8f0;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .active-tag span.tag-x {
+      background: #94a3b8;
+      color: #fff;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+    }
+
+    .btn-reset-all { color: var(--primary); background: none; border: none; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+
+    /* TARJETAS */
+    .card {
+      position: relative;
+      overflow: hidden;
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 16px 14px;
+      border: 2px solid var(--border);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .card.is-tidd { background: var(--tidd-card-bg); border-color: var(--tidd-card-border); }
+    .card.is-soloti { background: var(--soloti-card-bg); border-color: var(--soloti-card-border); }
+    .card.is-covered { background: var(--cov-card-bg); border-color: var(--cov-card-border); }
+    .card.has-ribbon { box-shadow: 0 0 0 2px #f97316, 0 6px 16px rgba(234, 88, 12, 0.2); }
+    .card.is-picked { box-shadow: 0 0 0 2.5px #f59e0b, 0 4px 14px rgba(245, 158, 11, 0.22); }
+
+    .diagonal-ribbon {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      width: 150%;
+      transform: translate(-50%, -50%) rotate(-24deg);
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.78), rgba(234, 88, 12, 0.84));
+      border-top: 2px solid rgba(255, 255, 255, 0.8);
+      border-bottom: 2px solid rgba(255, 255, 255, 0.8);
+      color: #ffffff;
+      font-size: 1.28rem;
+      font-weight: 900;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 9px 0;
+      box-shadow: 0 4px 16px rgba(234, 88, 12, 0.4);
+      text-shadow: 0 1px 4px rgba(124, 45, 18, 0.85);
+      pointer-events: none;
+      z-index: 12;
+      user-select: none;
+    }
+
+    .priority-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #92400e;
+    }
+    .priority-btns { display: inline-flex; gap: 4px; }
+    .btn-prio {
+      background: #ffffff;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      width: 26px;
+      height: 24px;
+      border-radius: 6px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn-prio:disabled { opacity: 0.35; cursor: default; }
+
+    .badges-center { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .badge-nivel { background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 7px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; }
+    .badge-pid { background: #0f172a; color: #f8fafc; padding: 3px 9px; border-radius: 7px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; }
+    .badge-revista { background: #ffffff; color: var(--text-secondary); border: 1px solid rgba(15, 23, 42, 0.12); padding: 3px 9px; border-radius: 7px; font-size: 0.72rem; font-weight: 700; }
+
+    /* CARTEL DE CUPO DINÁMICO */
+    .cupo-pill {
+      width: 100%;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1.5px solid #f59e0b;
+    }
+    .cupo-pill.cupo-agotado {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #ef4444;
+    }
+
+    .condicion-banner {
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: #ffffff;
+    }
+    .condicion-banner.banner-soloti { background: var(--soloti-banner-bg); box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25); }
+    .condicion-banner.banner-tidd { background: var(--tidd-banner-bg); box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25); }
+    .card.is-covered .condicion-banner { opacity: 0.85; box-shadow: none; }
+
+    .card-main { width: 100%; text-align: center; }
+    .card-main h2 { font-size: 1.14rem; font-weight: 800; color: var(--text); line-height: 1.25; margin-bottom: 4px; }
+    .card-school { font-size: 0.94rem; font-weight: 800; color: #1e293b; }
+    .card.is-tidd .card-school { color: var(--tidd-text-dark); }
+    .card.is-soloti .card-school { color: var(--soloti-text-dark); }
+
+    .location-row {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+    }
+    .card.is-tidd .location-row { background: var(--tidd-inner-bg); border-color: var(--tidd-inner-border); }
+    .card.is-soloti .location-row { background: var(--soloti-inner-bg); border-color: var(--soloti-inner-border); }
+    .card.is-covered .location-row { background: var(--cov-inner-bg); border-color: var(--cov-inner-border); }
+
+    .address-text { color: var(--text); font-weight: 600; line-height: 1.3; }
+    .btn-maps {
+      background: #ffffff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .covered-box {
+      width: 100%;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 12px;
+      border-radius: 11px;
+      text-align: center;
+      border: 2px solid #dc2626;
+    }
+    .covered-box small { display: block; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: #fca5a5; }
+    .covered-box strong { display: block; font-size: 1.18rem; font-weight: 900; text-transform: uppercase; margin-top: 2px; word-break: break-word; }
+
+    .specs-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f8fafc;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid #f1f5f9;
+      text-align: center;
+    }
+    .card.is-tidd .specs-row { background: var(--tidd-inner-bg); border-color: var(--tidd-inner-border); }
+    .card.is-soloti .specs-row { background: var(--soloti-inner-bg); border-color: var(--soloti-inner-border); }
+    .card.is-covered .specs-row { background: var(--cov-inner-bg); border-color: var(--cov-inner-border); }
+
+    .spec-item span { display: block; font-size: 0.66rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700; }
+    .spec-item strong { font-size: 0.84rem; color: var(--text); }
+
+    .schedule-pills { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    .day-pill {
+      background: #ffffff;
+      color: #1e293b;
+      border: 1px solid rgba(15, 23, 42, 0.15);
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 0.77rem;
+      font-weight: 700;
+    }
+    .card.is-tidd .day-pill { color: var(--tidd-text-dark); border-color: var(--tidd-inner-border); }
+    .card.is-soloti .day-pill { color: var(--soloti-text-dark); border-color: var(--soloti-inner-border); }
+
+    .card-public-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .btn-pick {
+      background: #ffffff;
+      color: #92400e;
+      border: 1.5px solid #fcd34d;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-pick.picked { background: #f59e0b; color: #ffffff; border-color: #d97706; }
+
+    .btn-wa {
+      background: #ffffff;
+      color: #15803d;
+      border: 1px solid #86efac;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .admin-card-actions {
+      width: 100%;
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(15, 23, 42, 0.25);
+      position: relative;
+      z-index: 15;
+    }
+    body.admin-mode .admin-card-actions { display: grid; }
+    .btn-admin-assign { background: var(--app-header); color: #fff; border: none; padding: 9px 6px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .btn-admin-ribbon { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; padding: 9px 6px; border-radius: 8px; font-size: 0.78rem; font-weight: 800; cursor: pointer; }
+    .btn-admin-mod { background: #e0e7ff; color: #3730a3; border: none; padding: 9px 6px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .btn-admin-edit { background: #ffffff; color: var(--text); border: 1px solid #cbd5e1; padding: 9px 6px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+
+    .fab-add {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 18px;
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      box-shadow: 0 4px 16px rgba(22, 163, 74, 0.45);
+      cursor: pointer;
+      display: none;
+      z-index: 45;
+      white-space: nowrap;
+    }
+    body.admin-mode .fab-add { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* PIE DE PÁGINA SUTIL */
+    .app-footer {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 8px 16px 86px;
+      text-align: center;
+      font-size: 0.7rem;
+      color: #94a3b8;
+      letter-spacing: 0.2px;
+      user-select: none;
+    }
+
+    /* MODALES */
+    .backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 100; display: none; }
+    .backdrop.open { display: flex; align-items: flex-end; justify-content: center; }
+
+    .modal-box {
+      background: #ffffff;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 24px;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 -4px 25px rgba(0,0,0,0.2);
+    }
+
+    @media (min-width: 640px) {
+      .backdrop.open { align-items: center; padding: 16px; }
+      .modal-box { border-radius: 18px; }
+      .feed-container { grid-template-columns: repeat(2, 1fr); }
+      .results-wrapper { grid-column: 1 / -1; }
+    }
+
+    .modal-header {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .modal-header h3 { font-size: 1.05rem; font-weight: 800; padding: 0 36px; }
+    .btn-close { position: absolute; right: 0; background: var(--bg); border: none; width: 32px; height: 32px; border-radius: 50%; font-weight: 700; cursor: pointer; }
+    .sheet-hint { text-align: center; font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 10px; }
+
+    .sheet-search-box {
+      position: sticky;
+      top: -18px;
+      background: #ffffff;
+      padding: 6px 0 10px;
+      z-index: 5;
+    }
+    .sheet-search-box input {
+      width: 100%;
+      height: 40px;
+      padding: 0 14px;
+      border: 1.5px solid var(--primary);
+      border-radius: 12px;
+      background: #f8fafc;
+      font-size: 0.9rem;
+      text-align: center;
+      outline: none;
+    }
+    .sheet-search-box input:focus { background: #ffffff; }
+
+    .form-group { margin-bottom: 12px; text-align: center; }
+    .form-group label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; text-align: center; }
+    .form-group input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.92rem; background: #f8fafc; text-align: center; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-grid-pid { display: grid; grid-template-columns: 1fr 1.8fr; gap: 10px; }
+
+    .modality-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .mod-pill-btn { padding: 10px 6px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc; color: var(--text); font-size: 0.78rem; font-weight: 800; cursor: pointer; text-align: center; }
+    .mod-pill-btn.active { background: #e0e7ff; border-color: #4f46e5; color: #3730a3; }
+
+    .cond-toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .cond-choice-btn { padding: 11px 8px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc; color: var(--text-secondary); font-size: 0.84rem; font-weight: 800; cursor: pointer; text-align: center; }
+    .cond-choice-btn.active-tidd { background: #16a34a; border-color: #15803d; color: #ffffff; }
+    .cond-choice-btn.active-soloti { background: #3b82f6; border-color: #2563eb; color: #ffffff; }
+
+    .ribbon-choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .ribbon-choice-btn { padding: 10px 6px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc; color: var(--text-secondary); font-size: 0.76rem; font-weight: 800; cursor: pointer; text-align: center; }
+    .ribbon-choice-btn.active-none { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+    .ribbon-choice-btn.active-orange { background: #ea580c; border-color: #c2410c; color: #ffffff; }
+
+    .btn-primary-full { width: 100%; height: 46px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-size: 0.95rem; font-weight: 800; cursor: pointer; margin-top: 8px; }
+    .btn-danger-outline { width: 100%; height: 40px; background: #fff; color: #dc2626; border: 1px solid #ef4444; border-radius: 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; margin-top: 10px; }
+
+    .sheet-option {
+      width: 100%;
+      text-align: center;
+      padding: 12px 10px;
+      border: none;
+      background: none;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .sheet-option.selected { color: var(--primary); font-weight: 800; background: var(--primary-light); border-radius: 10px; }
+    .sheet-footer { position: sticky; bottom: -24px; background: #ffffff; padding-top: 10px; padding-bottom: 6px; margin-top: 8px; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="header-top">
+      <button class="btn-refresh" id="btnRefresh" onclick="refrescarDatos()" title="Actualizar vacantes">
+        <span class="refresh-icon">🔄</span>
+        <span class="refresh-text">Actualizar</span>
+      </button>
+      <div class="app-title">
+        <h1><span class="live-dot"></span> Vacantes Acto Público</h1>
+        <div class="app-stats">
+          <span class="stat-pill" id="pillStatFree" onclick="toggleSoloLibres()" title="Filtrar solo libres">🟢 <span id="statFree">0</span> libres</span>
+          <span class="stat-pill" id="pillStatCov" onclick="toggleSoloCubiertas()" title="Filtrar solo cubiertas">⚫ <span id="statCov">0</span> cubiertas</span>
+        </div>
+      </div>
+      <button class="btn-admin-lock" id="btnAdminToggle" onclick="toggleAdminMode()">🔒 Admin</button>
+    </div>
+  </header>
+
+  <div class="refresh-toast" id="refreshToast">✅ Vacantes actualizadas</div>
+
+  <section class="sticky-controls">
+    <div class="controls-inner">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Buscar materia, PID, escuela, modalidad, docente...">
+        <button class="btn-clear-search" id="btnClearSearch" onclick="limpiarBusqueda()">✕</button>
+      </div>
+
+      <div class="chips-scroll" id="levelChips">
+        <button class="level-chip active" onclick="toggleNivel('TODOS')">Todos</button>
+      </div>
+
+      <div class="chips-scroll">
+        <button class="filter-pill" id="pillMyPicks" onclick="toggleMisElecciones()">⭐ Mis elecciones (<span id="myPicksCount">0</span>)</button>
+        <button class="filter-pill" id="pillOnlyFree" onclick="toggleSoloLibres()">🟢 Solo libres</button>
+        <button class="filter-pill" id="pillOnlyCovered" onclick="toggleSoloCubiertas()">🔴 Solo cubiertas</button>
+        <button class="filter-pill" id="pillSchool" onclick="abrirSheet('escuela')">🏫 Escuela: Todas ▾</button>
+        <button class="filter-pill" id="pillShift" onclick="abrirSheet('turno')">🕒 Turno: Todos ▾</button>
+        <button class="filter-pill" id="pillDays" onclick="abrirSheet('dia')">📅 Días: Todos ▾</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="feed-container" id="feed">
+    <div style="text-align:center;padding:40px;color:#64748b;grid-column:1/-1">Conectando con la base de datos en tiempo real...</div>
+  </main>
+
+  <footer class="app-footer">
+    Creada por Diego Delesma para la SAD de San Isidro
+  </footer>
+
+  <button class="fab-add" onclick="abrirModalEditor(null)">＋ Nueva Vacante</button>
+
+  <div class="backdrop" id="modalBackdrop" onclick="if(event.target===this) cerrarModal()">
+    <div class="modal-box" id="modalContent"></div>
+  </div>
+
+  <script>
+    const FIREBASE_DATABASE_URL = "https://vacantes-5bd4d-default-rtdb.firebaseio.com";
+    const ADMIN_CLAVES = ["guada", "diego", "romi", "pato"];
+    const STORAGE_KEY_PICKS = "acto_publico_mis_elecciones_v1";
+
+    const MODALIDADES_RAPIDAS = [
+      "INICIAL", "PRIMARIA", "SECUNDARIA", "TÉCNICA", "ARTÍSTICA",
+      "ED. FÍSICA", "ESPECIAL", "ADULTOS", "PSICOLOGÍA", "CEC", "CEF"
+    ];
+
+    const PALETA_MODALIDADES = {
+      "TODOS":      { bg: "#f1f5f9", bd: "#94a3b8", fg: "#1e293b", active: "#0f172a" },
+      "INICIAL":    { bg: "#fdf2f8", bd: "#f472b6", fg: "#9d174d", active: "#db2777" },
+      "PRIMARIA":   { bg: "#eff6ff", bd: "#60a5fa", fg: "#1e40af", active: "#2563eb" },
+      "SECUNDARIA": { bg: "#eef2ff", bd: "#818cf8", fg: "#3730a3", active: "#4f46e5" },
+      "TECNICA":    { bg: "#fff7ed", bd: "#fb923c", fg: "#9a3412", active: "#ea580c" },
+      "ARTISTICA":  { bg: "#faf5ff", bd: "#c084fc", fg: "#6b21a8", active: "#9333ea" },
+      "ED. FISICA": { bg: "#f0fdf4", bd: "#4ade80", fg: "#166534", active: "#16a34a" },
+      "ESPECIAL":   { bg: "#fefce8", bd: "#facc15", fg: "#854d0e", active: "#ca8a04" },
+      "ADULTOS":    { bg: "#f0fdfa", bd: "#2dd4bf", fg: "#115e59", active: "#0d9488" },
+      "PSICOLOGIA": { bg: "#fff1f2", bd: "#fb7185", fg: "#9f1239", active: "#e11d48" },
+      "CEC":        { bg: "#ecfeff", bd: "#22d3ee", fg: "#155e75", active: "#0891b2" },
+      "CEF":        { bg: "#f7fee7", bd: "#a3e635", fg: "#3f6212", active: "#65a30d" }
+    };
+
+    const PALETA_FALLBACK = [
+      { bg: "#f0f9ff", bd: "#38bdf8", fg: "#075985", active: "#0284c7" },
+      { bg: "#f5f3ff", bd: "#a78bfa", fg: "#5b21b6", active: "#7c3aed" },
+      { bg: "#fffbeb", bd: "#fbbf24", fg: "#92400e", active: "#d97706" },
+      { bg: "#ecfdf5", bd: "#34d399", fg: "#065f46", active: "#059669" }
+    ];
+
+    const CINTAS_RAPIDAS = [
+      "VACANTE ÚNICA", "EXCLUIDAS", "SIN CUPO"
+    ];
+
+    const DIAS_SEMANA = [
+      { key: 'lunes', label: 'Lunes' },
+      { key: 'martes', label: 'Martes' },
+      { key: 'miercoles', label: 'Miércoles' },
+      { key: 'jueves', label: 'Jueves' },
+      { key: 'viernes', label: 'Viernes' }
+    ];
+
+    let vacantes = [];
+    let misEleccionesIds = cargarMisElecciones();
+    let isAdmin = false;
+    let sheetTipoActual = '';
+    let sheetSearchQuery = '';
+    let paginaActual = 1;
+    let porPagina = 30;
+    let estado = {
+      niveles: [],
+      escuelas: [],
+      turnos: [],
+      dias: [],
+      soloLibres: false,
+      soloCubiertas: false,
+      soloMisElecciones: false,
+      busqueda: ''
+    };
+    let db = null;
+    let toastTimer = null;
+
+    function obtenerEstiloModalidad(nombre, idxFallback = 0) {
+      const clave = norm(nombre);
+      if (PALETA_MODALIDADES[clave]) return PALETA_MODALIDADES[clave];
+      return PALETA_FALLBACK[idxFallback % PALETA_FALLBACK.length];
+    }
+
+    function cargarMisElecciones() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PICKS);
+        const arr = JSON.parse(raw || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function guardarMisElecciones() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PICKS, JSON.stringify(misEleccionesIds));
+      } catch (e) {}
+      actualizarContadorElecciones();
+    }
+
+    function actualizarContadorElecciones() {
+      const validIds = new Set(vacantes.map(v => v.id));
+      const cantidad = vacantes.length > 0
+        ? misEleccionesIds.filter(id => validIds.has(id)).length
+        : misEleccionesIds.length;
+      const el = document.getElementById('myPicksCount');
+      if (el) el.textContent = cantidad;
+    }
+
+    function toggleElegirVacante(id) {
+      const idx = misEleccionesIds.indexOf(id);
+      if (idx === -1) {
+        misEleccionesIds.push(id);
+        mostrarToast("⭐ Agregada a Mis elecciones");
+      } else {
+        misEleccionesIds.splice(idx, 1);
+        mostrarToast("Quitada de Mis elecciones");
+      }
+      guardarMisElecciones();
+      renderizar();
+    }
+
+    function moverPrioridad(id, delta) {
+      const idx = misEleccionesIds.indexOf(id);
+      if (idx === -1) return;
+      const nuevoIdx = idx + delta;
+      if (nuevoIdx < 0 || nuevoIdx >= misEleccionesIds.length) return;
+      const copia = [...misEleccionesIds];
+      const [item] = copia.splice(idx, 1);
+      copia.splice(nuevoIdx, 0, item);
+      misEleccionesIds = copia;
+      guardarMisElecciones();
+      renderizar();
+    }
+
+    function vaciarMisElecciones() {
+      if (!confirm("¿Querés borrar todas las vacantes de tu lista de elecciones?")) return;
+      misEleccionesIds = [];
+      paginaActual = 1;
+      guardarMisElecciones();
+      renderizar();
+    }
+
+    function cambiarPagina(nuevaPagina, hacerScroll = true) {
+      paginaActual = Math.max(1, nuevaPagina);
+      renderizar();
+      if (hacerScroll) {
+        const feed = document.getElementById('feed');
+        if (feed) {
+          const top = feed.getBoundingClientRect().top + window.scrollY - 175;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
+      }
+    }
+
+    function cambiarPorPagina(nuevoTam) {
+      porPagina = parseInt(nuevoTam, 10) || 30;
+      paginaActual = 1;
+      renderizar();
+    }
+
+    function norm(txt) {
+      return String(txt || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+    }
+
+    function compararNatural(a, b) {
+      return String(a || '').localeCompare(String(b || ''), 'es', { numeric: true, sensitivity: 'base' });
+    }
+
+    function escHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function normalizarUrlMapa(rawUrl) {
+      const u = String(rawUrl || "").trim();
+      if (!u) return "";
+      if (/^https?:\/\//i.test(u)) return u;
+      if (/^(maps\.|goo\.gl|www\.google\.|google\.)/i.test(u)) return "https://" + u;
+      return u;
+    }
+
+    function extraerNumeroModulos(textoModulos) {
+      const m = String(textoModulos || '').match(/(\d+(?:[.,]\d+)?)/);
+      if (!m) return 0;
+      return parseFloat(m[1].replace(',', '.')) || 0;
+    }
+
+    function procesarSnapshot(snapshot) {
+      const val = snapshot.val() || {};
+      const listaCruda = Object.keys(val).map(key => {
+        const item = val[key];
+        const cub = String(item.cubiertoPor || '').trim();
+        const rawCupo = item.cupoInicial !== undefined && item.cupoInicial !== ''
+          ? parseInt(item.cupoInicial, 10)
+          : (item.cupo !== undefined && item.cupo !== '' ? parseInt(item.cupo, 10) : null);
+
+        return {
+          id: key,
+          escuela: String(item.escuela || 'Sin especificar').trim(),
+          nivelModalidad: String(item.nivelModalidad || 'SECUNDARIA').trim().toUpperCase(),
+          codigoPid: String(item.codigoPid || '').trim().toUpperCase(),
+          cargo: String(item.cargo || 'Cargo sin especificar').trim(),
+          modulos: String(item.modulos || '-').trim(),
+          curso: String(item.curso || '-').trim(),
+          division: String(item.division || '-').trim(),
+          turno: String(item.turno || '-').trim(),
+          revista: String(item.revista || '-').trim(),
+          lunes: String(item.lunes || '').trim(),
+          martes: String(item.martes || '').trim(),
+          miercoles: String(item.miercoles || '').trim(),
+          jueves: String(item.jueves || '').trim(),
+          viernes: String(item.viernes || '').trim(),
+          cubiertoPor: cub,
+          estaCubierta: cub !== '' && cub !== '-',
+          direccion: String(item.direccion || '').trim(),
+          mapsUrl: normalizarUrlMapa(item.mapsUrl),
+          soloTI: Boolean(item.soloTI),
+          cintaEspecial: String(item.cintaEspecial || '').trim().toUpperCase(),
+          cupoInicial: !isNaN(rawCupo) && rawCupo !== null && rawCupo > 0 ? rawCupo : null
+        };
+      });
+
+      /* CÁLCULO DINÁMICO DE CUPO POR MODALIDAD + MATERIA/CARGO */
+      const resumenCupos = {};
+      listaCruda.forEach(v => {
+        const claveCupo = `${norm(v.nivelModalidad)}||${norm(v.cargo)}`;
+        if (!resumenCupos[claveCupo]) {
+          resumenCupos[claveCupo] = { inicial: null, cubiertos: 0 };
+        }
+        if (v.cupoInicial !== null) {
+          if (resumenCupos[claveCupo].inicial === null || v.cupoInicial > resumenCupos[claveCupo].inicial) {
+            resumenCupos[claveCupo].inicial = v.cupoInicial;
+          }
+        }
+        if (v.estaCubierta) {
+          resumenCupos[claveCupo].cubiertos += extraerNumeroModulos(v.modulos);
+        }
+      });
+
+      vacantes = listaCruda.map(v => {
+        const claveCupo = `${norm(v.nivelModalidad)}||${norm(v.cargo)}`;
+        const info = resumenCupos[claveCupo];
+        const tieneCupo = info && info.inicial !== null;
+        const cupoRestante = tieneCupo ? Math.max(0, info.inicial - info.cubiertos) : null;
+        return {
+          ...v,
+          cupoInicial: tieneCupo ? info.inicial : null,
+          cupoRestante
+        };
+      });
+
+      actualizarChipsNiveles();
+      actualizarContadores();
+      actualizarContadorElecciones();
+      renderizar();
+    }
+
+    function iniciarBaseDeDatos() {
+      firebase.initializeApp({ databaseURL: FIREBASE_DATABASE_URL });
+      db = firebase.database();
+
+      db.ref('vacantes').on('value', snapshot => procesarSnapshot(snapshot));
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && db) db.goOnline();
+      });
+    }
+
+    function mostrarToast(mensaje) {
+      const toast = document.getElementById('refreshToast');
+      if (!toast) return;
+      toast.textContent = mensaje;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function refrescarDatos() {
+      const btn = document.getElementById('btnRefresh');
+      if (btn) btn.classList.add('spinning');
+      if (!db) {
+        if (btn) btn.classList.remove('spinning');
+        return;
+      }
+
+      db.goOnline();
+      db.ref('vacantes').once('value')
+        .then(snapshot => {
+          procesarSnapshot(snapshot);
+          const ahora = new Date();
+          const hh = String(ahora.getHours()).padStart(2, '0');
+          const mm = String(ahora.getMinutes()).padStart(2, '0');
+          mostrarToast(`✅ Actualizado (${hh}:${mm})`);
+        })
+        .catch(() => mostrarToast('⚠️ Error de conexión al actualizar'))
+        .finally(() => setTimeout(() => { if (btn) btn.classList.remove('spinning'); }, 450));
+    }
+
+    function actualizarContadores() {
+      const cubiertas = vacantes.filter(v => v.estaCubierta).length;
+      document.getElementById('statFree').textContent = vacantes.length - cubiertas;
+      document.getElementById('statCov').textContent = cubiertas;
+    }
+
+    function actualizarChipsNiveles() {
+      const container = document.getElementById('levelChips');
+      const nivelesUnicos = [...new Set(vacantes.map(v => v.nivelModalidad).filter(Boolean))].sort(compararNatural);
+      const todosActivo = estado.niveles.length === 0;
+      const stTodos = obtenerEstiloModalidad('TODOS');
+
+      let html = `<button class="level-chip ${todosActivo ? 'active' : ''}" style="--chip-bg:${stTodos.bg};--chip-bd:${stTodos.bd};--chip-fg:${stTodos.fg};--chip-active-bg:${stTodos.active}" data-nivel="TODOS" onclick="toggleNivel(this.dataset.nivel)">Todos</button>`;
+
+      nivelesUnicos.forEach((niv, i) => {
+        const activo = estado.niveles.includes(niv);
+        const st = obtenerEstiloModalidad(niv, i);
+        html += `<button class="level-chip ${activo ? 'active' : ''}" style="--chip-bg:${st.bg};--chip-bd:${st.bd};--chip-fg:${st.fg};--chip-active-bg:${st.active}" data-nivel="${escHtml(niv)}" onclick="toggleNivel(this.dataset.nivel)">${escHtml(niv)}</button>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function toggleNivel(nivel) {
+      if (nivel === 'TODOS') {
+        estado.niveles = [];
+      } else {
+        const idx = estado.niveles.indexOf(nivel);
+        if (idx === -1) estado.niveles.push(nivel);
+        else estado.niveles.splice(idx, 1);
+      }
+      paginaActual = 1;
+      actualizarChipsNiveles();
+      renderizar();
+    }
+
+    function toggleMisElecciones() {
+      estado.soloMisElecciones = !estado.soloMisElecciones;
+      paginaActual = 1;
+      actualizarPillsEstado();
+      renderizar();
+    }
+
+    function toggleSoloLibres() {
+      estado.soloLibres = !estado.soloLibres;
+      if (estado.soloLibres) estado.soloCubiertas = false;
+      paginaActual = 1;
+      actualizarPillsEstado();
+      renderizar();
+    }
+
+    function toggleSoloCubiertas() {
+      estado.soloCubiertas = !estado.soloCubiertas;
+      if (estado.soloCubiertas) estado.soloLibres = false;
+      paginaActual = 1;
+      actualizarPillsEstado();
+      renderizar();
+    }
+
+    function actualizarPillsEstado() {
+      document.getElementById('pillMyPicks').classList.toggle('my-picks-active', estado.soloMisElecciones);
+      document.getElementById('pillOnlyFree').classList.toggle('only-free-active', estado.soloLibres);
+      document.getElementById('pillOnlyCovered').classList.toggle('only-covered-active', estado.soloCubiertas);
+
+      document.getElementById('pillStatFree').classList.toggle('stat-active-free', estado.soloLibres);
+      document.getElementById('pillStatCov').classList.toggle('stat-active-cov', estado.soloCubiertas);
+
+      const pillSchool = document.getElementById('pillSchool');
+      pillSchool.classList.toggle('selected', estado.escuelas.length > 0);
+      pillSchool.textContent = estado.escuelas.length === 0
+        ? '🏫 Escuela: Todas ▾'
+        : (estado.escuelas.length === 1 ? `🏫 ${estado.escuelas[0]} ▾` : `🏫 Escuelas (${estado.escuelas.length}) ▾`);
+
+      const pillShift = document.getElementById('pillShift');
+      pillShift.classList.toggle('selected', estado.turnos.length > 0);
+      pillShift.textContent = estado.turnos.length === 0
+        ? '🕒 Turno: Todos ▾'
+        : (estado.turnos.length === 1 ? `🕒 ${estado.turnos[0]} ▾` : `🕒 Turnos (${estado.turnos.length}) ▾`);
+
+      const pillDays = document.getElementById('pillDays');
+      pillDays.classList.toggle('selected', estado.dias.length > 0);
+      if (estado.dias.length === 0) {
+        pillDays.textContent = '📅 Días: Todos ▾';
+      } else if (estado.dias.length === 1) {
+        const dObj = DIAS_SEMANA.find(d => d.key === estado.dias[0]);
+        pillDays.textContent = `📅 ${dObj ? dObj.label : estado.dias[0]} ▾`;
+      } else {
+        pillDays.textContent = `📅 Días (${estado.dias.length}) ▾`;
+      }
+    }
+
+    function limpiarBusqueda() {
+      document.getElementById('searchInput').value = '';
+      estado.busqueda = '';
+      paginaActual = 1;
+      document.getElementById('btnClearSearch').style.display = 'none';
+      renderizar();
+    }
+
+    function resetearFiltros() {
+      estado = {
+        niveles: [],
+        escuelas: [],
+        turnos: [],
+        dias: [],
+        soloLibres: false,
+        soloCubiertas: false,
+        soloMisElecciones: false,
+        busqueda: ''
+      };
+      paginaActual = 1;
+      document.getElementById('searchInput').value = '';
+      document.getElementById('btnClearSearch').style.display = 'none';
+      actualizarChipsNiveles();
+      actualizarPillsEstado();
+      renderizar();
+    }
+
+    function quitarTag(tipo, valor) {
+      if (tipo === 'busqueda') { limpiarBusqueda(); return; }
+      if (tipo === 'soloMisElecciones') estado.soloMisElecciones = false;
+      if (tipo === 'soloLibres') estado.soloLibres = false;
+      if (tipo === 'soloCubiertas') estado.soloCubiertas = false;
+      if (tipo === 'nivel') { estado.niveles = estado.niveles.filter(x => x !== valor); actualizarChipsNiveles(); }
+      if (tipo === 'escuela') estado.escuelas = estado.escuelas.filter(x => x !== valor);
+      if (tipo === 'turno') estado.turnos = estado.turnos.filter(x => x !== valor);
+      if (tipo === 'dia') estado.dias = estado.dias.filter(x => x !== valor);
+      paginaActual = 1;
+      actualizarPillsEstado();
+      renderizar();
+    }
+
+    function obtenerVacantesElegidasOrdenadas() {
+      const mapa = new Map(vacantes.map(v => [v.id, v]));
+      return misEleccionesIds.map(id => mapa.get(id)).filter(Boolean);
+    }
+
+    /* DETECTOR DE SUPERPOSICIÓN HORARIA */
+    function extraerRangosMinutos(textoHorario) {
+      const txt = String(textoHorario || '').trim();
+      if (!txt || txt === '-') return [];
+      const regex = /(\d{1,2})[:.](\d{2})\s*(?:a|-|al|hasta)\s*(\d{1,2})[:.](\d{2})/gi;
+      const rangos = [];
+      let m;
+      while ((m = regex.exec(txt)) !== null) {
+        const ini = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+        const fin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+        if (!isNaN(ini) && !isNaN(fin) && fin > ini) {
+          rangos.push({ ini, fin, raw: `${m[1].padStart(2,'0')}:${m[2]} a ${m[3].padStart(2,'0')}:${m[4]}` });
+        }
+      }
+      return rangos;
+    }
+
+    function detectarSuperposiciones(listaVacantes) {
+      const conflictos = [];
+      DIAS_SEMANA.forEach(dia => {
+        const conDia = listaVacantes.filter(v => v[dia.key] && v[dia.key] !== '-');
+        for (let i = 0; i < conDia.length; i++) {
+          for (let j = i + 1; j < conDia.length; j++) {
+            const a = conDia[i];
+            const b = conDia[j];
+            const rA = extraerRangosMinutos(a[dia.key]);
+            const rB = extraerRangosMinutos(b[dia.key]);
+
+            let sePisan = false;
+            if (rA.length > 0 && rB.length > 0) {
+              sePisan = rA.some(x => rB.some(y => x.ini < y.fin && y.ini < x.fin));
+            } else if (a.turno !== '-' && b.turno !== '-' && norm(a.turno) === norm(b.turno)) {
+              sePisan = true;
+            }
+
+            if (sePisan) {
+              conflictos.push({
+                dia: dia.label,
+                texto: `${dia.label}: "${a.cargo}" (${a[dia.key]}) y "${b.cargo}" (${b[dia.key]})`
+              });
+            }
+          }
+        }
+      });
+      return conflictos;
+    }
+
+    function descargarExcelElecciones() {
+      const elegidas = obtenerVacantesElegidasOrdenadas();
+      if (elegidas.length === 0) {
+        alert("Primero agregá vacantes tocando '☆ Elegir' en las tarjetas que te interesan.");
+        return;
+      }
+
+      if (typeof XLSX === 'undefined') {
+        alert("No se pudo cargar el generador de Excel. Revisá tu conexión a internet e intentá de nuevo.");
+        return;
+      }
+
+      const conflictos = detectarSuperposiciones(elegidas);
+
+      const filasDetalle = elegidas.map((v, idx) => ({
+        "Prioridad": idx + 1,
+        "Estado Actual": v.estaCubierta ? `CUBIERTA (${v.cubiertoPor})` : "LIBRE",
+        "Condición": v.soloTI ? "SOLO TI" : "TI y DD",
+        "Cupo Disponible": v.cupoRestante !== null ? `${v.cupoRestante} / ${v.cupoInicial}` : "-",
+        "PID": v.codigoPid || "-",
+        "Materia / Cargo": v.cargo,
+        "Escuela": v.escuela,
+        "Nivel / Modalidad": v.nivelModalidad,
+        "Curso / Div": [v.curso !== '-' ? v.curso : '', v.division !== '-' ? v.division : ''].filter(Boolean).join(' ') || '-',
+        "Módulos / Hs": v.modulos,
+        "Turno": v.turno,
+        "Revista": v.revista,
+        "Lunes": v.lunes || "-",
+        "Martes": v.martes || "-",
+        "Miércoles": v.miercoles || "-",
+        "Jueves": v.jueves || "-",
+        "Viernes": v.viernes || "-",
+        "Dirección": v.direccion || "-",
+        "Aviso / Cinta": v.cintaEspecial || "-"
+      }));
+
+      const wsDetalle = XLSX.utils.json_to_sheet(filasDetalle);
+      wsDetalle["!cols"] = [
+        { wch: 10 }, { wch: 22 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 28 },
+        { wch: 26 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+        { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 },
+        { wch: 16 }, { wch: 28 }, { wch: 16 }
+      ];
+
+      const matrizGrilla = [
+        ["PRIORIDAD", "MATERIA / CARGO", "ESCUELA", "TURNO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES"]
+      ];
+
+      elegidas.forEach((v, idx) => {
+        matrizGrilla.push([
+          `#${idx + 1}`,
+          `${v.cargo} (${v.soloTI ? 'SOLO TI' : 'TI y DD'})`,
+          v.escuela,
+          v.turno,
+          v.lunes || "",
+          v.martes || "",
+          v.miercoles || "",
+          v.jueves || "",
+          v.viernes || ""
+        ]);
+      });
+
+      matrizGrilla.push([]);
+      if (conflictos.length > 0) {
+        matrizGrilla.push(["⚠️ ALERTA DE POSIBLES SUPERPOSICIONES HORARIAS DETECTADAS:"]);
+        conflictos.forEach(c => matrizGrilla.push([`• ${c.texto}`]));
+      } else {
+        matrizGrilla.push(["✅ NO SE DETECTARON SUPERPOSICIONES HORARIAS ENTRE TUS ELECCIONES"]);
+      }
+
+      const wsGrilla = XLSX.utils.aoa_to_sheet(matrizGrilla);
+      wsGrilla["!cols"] = [
+        { wch: 11 }, { wch: 32 }, { wch: 26 }, { wch: 12 },
+        { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsDetalle, "Mis Elecciones");
+      XLSX.utils.book_append_sheet(wb, wsGrilla, "Grilla Semanal");
+
+      XLSX.writeFile(wb, "Mis_Elecciones_Acto_Publico.xlsx");
+      mostrarToast("📥 Excel descargado");
+    }
+
+    function filtrarVacantes() {
+      const q = norm(estado.busqueda);
+      let base = vacantes;
+
+      if (estado.soloMisElecciones) {
+        base = obtenerVacantesElegidasOrdenadas();
+      }
+
+      return base.filter(v => {
+        if (estado.soloLibres && v.estaCubierta) return false;
+        if (estado.soloCubiertas && !v.estaCubierta) return false;
+        if (estado.niveles.length > 0 && !estado.niveles.includes(v.nivelModalidad)) return false;
+        if (estado.escuelas.length > 0 && !estado.escuelas.includes(v.escuela)) return false;
+        if (estado.turnos.length > 0 && !estado.turnos.includes(v.turno)) return false;
+
+        if (estado.dias.length > 0) {
+          const coincideDia = estado.dias.some(dKey => {
+            const valDia = String(v[dKey] || '').trim();
+            return valDia !== '' && valDia !== '-';
+          });
+          if (!coincideDia) return false;
+        }
+
+        if (q !== '') {
+          const textoCompleto = norm([
+            v.cargo, v.escuela, v.codigoPid, v.nivelModalidad,
+            v.cubiertoPor, v.curso, v.division, v.turno,
+            v.revista, v.direccion, v.cintaEspecial
+          ].join(' '));
+          if (!textoCompleto.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function crearBarraPaginacionHtml(totalPaginas, hacerScroll) {
+      if (totalPaginas <= 1) return '';
+      return `
+        <div class="pagination-bar">
+          <button class="btn-page" onclick="cambiarPagina(1, ${hacerScroll})" ${paginaActual === 1 ? 'disabled' : ''} title="Primera página">⏮️</button>
+          <button class="btn-page" onclick="cambiarPagina(${paginaActual - 1}, ${hacerScroll})" ${paginaActual === 1 ? 'disabled' : ''}>⬅️ Anterior</button>
+          <span class="page-info">Pág. ${paginaActual} de ${totalPaginas}</span>
+          <button class="btn-page" onclick="cambiarPagina(${paginaActual + 1}, ${hacerScroll})" ${paginaActual === totalPaginas ? 'disabled' : ''}>Siguiente ➡️</button>
+          <button class="btn-page" onclick="cambiarPagina(${totalPaginas}, ${hacerScroll})" ${paginaActual === totalPaginas ? 'disabled' : ''} title="Última página">⏭️</button>
+        </div>
+      `;
+    }
+
+    function renderizar() {
+      const feed = document.getElementById('feed');
+      const filtradas = filtrarVacantes();
+      const elegidasOrdenadas = obtenerVacantesElegidasOrdenadas();
+      const hayFiltros = estado.soloMisElecciones || estado.soloLibres || estado.soloCubiertas ||
+        estado.niveles.length > 0 || estado.escuelas.length > 0 ||
+        estado.turnos.length > 0 || estado.dias.length > 0 || estado.busqueda.trim() !== '';
+
+      const totalFiltradas = filtradas.length;
+      const totalPaginas = Math.max(1, Math.ceil(totalFiltradas / porPagina));
+      if (paginaActual > totalPaginas) paginaActual = totalPaginas;
+
+      const inicio = (paginaActual - 1) * porPagina;
+      const fin = Math.min(inicio + porPagina, totalFiltradas);
+      const paginaItems = filtradas.slice(inicio, fin);
+
+      let tagsHtml = '';
+      if (estado.soloMisElecciones) tagsHtml += `<span class="active-tag" onclick="quitarTag('soloMisElecciones','')">⭐ Mis elecciones <span class="tag-x">✕</span></span>`;
+      if (estado.busqueda.trim() !== '') tagsHtml += `<span class="active-tag" onclick="quitarTag('busqueda','')">🔍 "${escHtml(estado.busqueda)}" <span class="tag-x">✕</span></span>`;
+      if (estado.soloLibres) tagsHtml += `<span class="active-tag" onclick="quitarTag('soloLibres','')">🟢 Solo libres <span class="tag-x">✕</span></span>`;
+      if (estado.soloCubiertas) tagsHtml += `<span class="active-tag" onclick="quitarTag('soloCubiertas','')">🔴 Solo cubiertas <span class="tag-x">✕</span></span>`;
+      estado.niveles.forEach(n => tagsHtml += `<span class="active-tag" data-val="${escHtml(n)}" onclick="quitarTag('nivel', this.dataset.val)">${escHtml(n)} <span class="tag-x">✕</span></span>`);
+      estado.escuelas.forEach(e => tagsHtml += `<span class="active-tag" data-val="${escHtml(e)}" onclick="quitarTag('escuela', this.dataset.val)">🏫 ${escHtml(e)} <span class="tag-x">✕</span></span>`);
+      estado.turnos.forEach(t => tagsHtml += `<span class="active-tag" data-val="${escHtml(t)}" onclick="quitarTag('turno', this.dataset.val)">🕒 ${escHtml(t)} <span class="tag-x">✕</span></span>`);
+      estado.dias.forEach(d => {
+        const dObj = DIAS_SEMANA.find(x => x.key === d);
+        tagsHtml += `<span class="active-tag" data-val="${escHtml(d)}" onclick="quitarTag('dia', this.dataset.val)">📅 ${escHtml(dObj ? dObj.label : d)} <span class="tag-x">✕</span></span>`;
+      });
+
+      let panelEleccionesHtml = '';
+      if (estado.soloMisElecciones) {
+        const conflictos = detectarSuperposiciones(elegidasOrdenadas);
+        const alertaHtml = elegidasOrdenadas.length === 0
+          ? ''
+          : (conflictos.length > 0
+              ? `<div class="conflict-box has-conflicts">
+                   <strong>⚠️ Atención: se detectaron ${conflictos.length} posible(s) superposición(es) horaria(s):</strong>
+                   <ul>${conflictos.map(c => `<li>${escHtml(c.texto)}</li>`).join('')}</ul>
+                 </div>`
+              : `<div class="conflict-box no-conflicts">✅ Sin superposición horaria entre tus ${elegidasOrdenadas.length} vacante(s) elegida(s)</div>`
+            );
+
+        panelEleccionesHtml = `
+          <div class="my-picks-panel">
+            <h3>⭐ Mi Lista de Elecciones (${elegidasOrdenadas.length})</h3>
+            ${alertaHtml}
+            ${elegidasOrdenadas.length > 0 ? `
+              <div class="my-picks-actions">
+                <button class="btn-download-xlsx" onclick="descargarExcelElecciones()">📥 Descargar Excel (.xlsx)</button>
+                <button class="btn-clear-picks" onclick="vaciarMisElecciones()">🗑️ Vaciar mi lista</button>
+              </div>
+            ` : `<div style="font-size:0.84rem;color:#475569;">Tocá <strong>☆ Elegir</strong> en las vacantes que te interesen para armar tu orden de mérito y descargar tu grilla en Excel.</div>`}
+          </div>
+        `;
+      }
+
+      const resumenTexto = totalFiltradas === 0
+        ? `Mostrando <strong>0</strong> de ${vacantes.length} vacantes`
+        : `Mostrando <strong>${inicio + 1}–${fin}</strong> de <strong>${totalFiltradas}</strong> vacantes`;
+
+      let html = `
+        <div class="results-wrapper">
+          <div class="results-bar">
+            <span>${resumenTexto}</span>
+            <select class="page-size-select" onchange="cambiarPorPagina(this.value)" title="Tarjetas por página">
+              <option value="20" ${porPagina === 20 ? 'selected' : ''}>20 / pág</option>
+              <option value="30" ${porPagina === 30 ? 'selected' : ''}>30 / pág</option>
+              <option value="50" ${porPagina === 50 ? 'selected' : ''}>50 / pág</option>
+              <option value="100" ${porPagina === 100 ? 'selected' : ''}>100 / pág</option>
+            </select>
+            ${hayFiltros ? `<button class="btn-reset-all" onclick="resetearFiltros()">Limpiar filtros</button>` : ''}
+          </div>
+          ${tagsHtml ? `<div class="active-filters-bar">${tagsHtml}</div>` : ''}
+          ${panelEleccionesHtml}
+          ${crearBarraPaginacionHtml(totalPaginas, false)}
+        </div>
+      `;
+
+      if (paginaItems.length === 0) {
+        html += `<div style="text-align:center;padding:40px 20px;color:#64748b;grid-column:1/-1">${estado.soloMisElecciones ? 'Todavía no agregaste vacantes a Mis elecciones.' : 'No hay vacantes con los filtros seleccionados.'}</div>`;
+        feed.innerHTML = html;
+        return;
+      }
+
+      paginaItems.forEach(v => {
+        const estadoClase = v.estaCubierta ? 'is-covered' : (v.soloTI ? 'is-soloti' : 'is-tidd');
+        const cintaClase = v.cintaEspecial ? 'has-ribbon' : '';
+        const indiceElegida = misEleccionesIds.indexOf(v.id);
+        const esElegida = indiceElegida !== -1;
+        const elegidaClase = esElegida ? 'is-picked' : '';
+
+        const ribbonHtml = v.cintaEspecial ? `<div class="diagonal-ribbon">${escHtml(v.cintaEspecial)}</div>` : '';
+
+        const priorityBarHtml = (estado.soloMisElecciones && esElegida) ? `
+          <div class="priority-bar">
+            <span>🏅 Opción #${indiceElegida + 1}</span>
+            <div class="priority-btns">
+              <button class="btn-prio" data-id="${escHtml(v.id)}" onclick="moverPrioridad(this.dataset.id, -1)" ${indiceElegida === 0 ? 'disabled' : ''} title="Subir prioridad">▲</button>
+              <button class="btn-prio" data-id="${escHtml(v.id)}" onclick="moverPrioridad(this.dataset.id, 1)" ${indiceElegida === elegidasOrdenadas.length - 1 ? 'disabled' : ''} title="Bajar prioridad">▼</button>
+            </div>
+          </div>
+        ` : '';
+
+        let cupoHtml = '';
+        if (v.cupoRestante !== null) {
+          const agotado = v.cupoRestante === 0;
+          cupoHtml = agotado
+            ? `<div class="cupo-pill cupo-agotado">🚫 CUPO AGOTADO (0 de ${v.cupoInicial})</div>`
+            : `<div class="cupo-pill">📊 CUPO DISPONIBLE: ${v.cupoRestante} mód. (de ${v.cupoInicial})</div>`;
+        }
+
+        const bannerHtml = v.soloTI
+          ? `<div class="condicion-banner banner-soloti">🔵 SOLO TI</div>`
+          : `<div class="condicion-banner banner-tidd">🟢 TI y DD</div>`;
+
+        const cursoDiv = [v.curso !== '-' ? v.curso : '', v.division !== '-' ? v.division : ''].filter(Boolean).join(' ') || '-';
+
+        let ubicacionHtml = '';
+        if (v.direccion || v.mapsUrl) {
+          const linkMapa = v.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.direccion + ' ' + v.escuela)}`;
+          ubicacionHtml = `
+            <div class="location-row">
+              ${v.direccion ? `<div class="address-text">📍 ${escHtml(v.direccion)}</div>` : ''}
+              <a class="btn-maps" href="${escHtml(linkMapa)}" target="_blank" rel="noopener">🗺️ Ver ubicación</a>
+            </div>
+          `;
+        }
+
+        const cubiertaHtml = v.estaCubierta
+          ? `<div class="covered-box"><small>Cubierto por</small><strong>${escHtml(v.cubiertoPor)}</strong></div>`
+          : '';
+
+        const diasPills = DIAS_SEMANA
+          .filter(d => v[d.key] && v[d.key] !== '-')
+          .map(d => `<span class="day-pill">${d.label.slice(0,3)}: ${escHtml(v[d.key])}</span>`)
+          .join('');
+
+        html += `
+          <article class="card ${estadoClase} ${cintaClase} ${elegidaClase}">
+            ${ribbonHtml}
+            ${priorityBarHtml}
+            <div class="badges-center">
+              <span class="badge-nivel">${escHtml(v.nivelModalidad)}</span>
+              ${v.codigoPid ? `<span class="badge-pid">PID ${escHtml(v.codigoPid)}</span>` : ''}
+              ${v.revista && v.revista !== '-' ? `<span class="badge-revista">${escHtml(v.revista)}</span>` : ''}
+            </div>
+
+            ${cupoHtml}
+            ${bannerHtml}
+
+            <div class="card-main">
+              <h2>${escHtml(v.cargo)}</h2>
+              <div class="card-school">🏫 ${escHtml(v.escuela)}</div>
+            </div>
+
+            ${ubicacionHtml}
+            ${cubiertaHtml}
+
+            <div class="specs-row">
+              <div class="spec-item"><span>Curso/Div</span><strong>${escHtml(cursoDiv)}</strong></div>
+              <div class="spec-item"><span>Mód/Hs</span><strong>${escHtml(v.modulos)}</strong></div>
+              <div class="spec-item"><span>Turno</span><strong>${escHtml(v.turno)}</strong></div>
+            </div>
+
+            ${diasPills ? `<div class="schedule-pills">${diasPills}</div>` : ''}
+
+            <div class="card-public-actions">
+              <button class="btn-pick ${esElegida ? 'picked' : ''}" data-id="${escHtml(v.id)}" onclick="toggleElegirVacante(this.dataset.id)">
+                ${esElegida ? '⭐ En mi lista' : '☆ Elegir'}
+              </button>
+              <button class="btn-wa" data-id="${escHtml(v.id)}" onclick="compartirWhatsApp(this.dataset.id)">📲 Compartir</button>
+            </div>
+
+            <div class="admin-card-actions">
+              <button class="btn-admin-assign" data-id="${escHtml(v.id)}" onclick="abrirModalAsignar(this.dataset.id)">👤 Asignar</button>
+              <button class="btn-admin-ribbon" data-id="${escHtml(v.id)}" onclick="abrirModalCinta(this.dataset.id)">🎗️ Cinta</button>
+              <button class="btn-admin-mod" data-id="${escHtml(v.id)}" onclick="abrirModalModalidad(this.dataset.id)">🏷️ Modalidad</button>
+              <button class="btn-admin-edit" data-id="${escHtml(v.id)}" onclick="abrirModalEditor(this.dataset.id)">✏️ Editar</button>
+            </div>
+          </article>
+        `;
+      });
+
+      html += crearBarraPaginacionHtml(totalPaginas, true);
+      feed.innerHTML = html;
+    }
+
+    function compartirWhatsApp(id) {
+      const v = vacantes.find(x => x.id === id);
+      if (!v) return;
+      const dias = DIAS_SEMANA.filter(d => v[d.key] && v[d.key] !== '-').map(d => `${d.label}: ${v[d.key]}`).join(' | ');
+      const texto = [
+        `*${v.cargo}* (${v.soloTI ? 'SOLO TI' : 'TI y DD'})`,
+        v.cupoRestante !== null ? `📊 Cupo disponible: ${v.cupoRestante} de ${v.cupoInicial} mód.` : '',
+        `🏫 ${v.escuela} (${v.nivelModalidad})`,
+        v.codigoPid ? `🆔 PID: ${v.codigoPid}` : '',
+        `📚 Curso: ${v.curso} ${v.division} | Mód: ${v.modulos} | Turno: ${v.turno}`,
+        dias ? `🕒 ${dias}` : '',
+        v.estaCubierta ? `⚫ Cubierta por: ${v.cubiertoPor}` : '🟢 Libre'
+      ].filter(Boolean).join('\n');
+      window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank');
+    }
+
+    /* FILTROS DESPLEGABLES */
+    function obtenerOpcionesSheet(tipo) {
+      if (tipo === 'escuela') {
+        return [...new Set(vacantes.map(v => v.escuela).filter(Boolean))].sort(compararNatural);
+      }
+      if (tipo === 'turno') {
+        return [...new Set(vacantes.map(v => v.turno).filter(t => t && t !== '-'))].sort(compararNatural);
+      }
+      if (tipo === 'dia') {
+        return DIAS_SEMANA.map(d => d.key);
+      }
+      return [];
+    }
+
+    function renderizarListaOpcionesSheet() {
+      const listEl = document.getElementById('sheetOptionsList');
+      if (!listEl) return;
+
+      const opciones = obtenerOpcionesSheet(sheetTipoActual);
+      const seleccionadas = sheetTipoActual === 'escuela'
+        ? estado.escuelas
+        : (sheetTipoActual === 'turno' ? estado.turnos : estado.dias);
+
+      const qSheet = norm(sheetSearchQuery);
+      const opcionesFiltradas = (sheetTipoActual === 'escuela' && qSheet !== '')
+        ? opciones.filter(op => norm(op).includes(qSheet))
+        : opciones;
+
+      if (opcionesFiltradas.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;padding:24px 10px;color:#64748b;font-size:0.86rem;">No se encontraron escuelas con "${escHtml(sheetSearchQuery)}".</div>`;
+        return;
+      }
+
+      listEl.innerHTML = opcionesFiltradas.map(op => {
+        const label = sheetTipoActual === 'dia'
+          ? (DIAS_SEMANA.find(d => d.key === op)?.label || op)
+          : op;
+        const sel = seleccionadas.includes(op);
+        return `<button type="button" class="sheet-option ${sel ? 'selected' : ''}" data-val="${escHtml(op)}" onclick="toggleOpcionSheet(this)">${sel ? '✅ ' : ''}${escHtml(label)}</button>`;
+      }).join('');
+    }
+
+    function abrirSheet(tipo) {
+      sheetTipoActual = tipo;
+      sheetSearchQuery = '';
+
+      const titulo = tipo === 'escuela'
+        ? 'Filtrar por Escuela'
+        : (tipo === 'turno' ? 'Filtrar por Turno' : 'Filtrar por Día');
+
+      let html = `
+        <div class="modal-header">
+          <h3>${titulo}</h3>
+          <button type="button" class="btn-close" onclick="cerrarModal()">✕</button>
+        </div>
+        <div class="sheet-hint">Tocá una o varias opciones</div>
+      `;
+
+      if (tipo === 'escuela') {
+        html += `
+          <div class="sheet-search-box">
+            <input type="text" id="inpSheetSearch" placeholder="🔍 Escribir escuela o número (ej: 14, Técnica)..." oninput="filtrarOpcionesSheet(this.value)">
+          </div>
+        `;
+      }
+
+      html += `<div id="sheetOptionsList"></div>`;
+      html += `<div class="sheet-footer"><button type="button" class="btn-primary-full" onclick="cerrarModal()">Listo</button></div>`;
+
+      abrirModalHtml(html);
+      renderizarListaOpcionesSheet();
+    }
+
+    function filtrarOpcionesSheet(texto) {
+      sheetSearchQuery = texto;
+      renderizarListaOpcionesSheet();
+    }
+
+    function toggleOpcionSheet(btn) {
+      const val = btn.dataset.val;
+      const arr = sheetTipoActual === 'escuela'
+        ? estado.escuelas
+        : (sheetTipoActual === 'turno' ? estado.turnos : estado.dias);
+      const idx = arr.indexOf(val);
+      if (idx === -1) arr.push(val);
+      else arr.splice(idx, 1);
+
+      paginaActual = 1;
+      actualizarPillsEstado();
+      renderizar();
+      renderizarListaOpcionesSheet();
+    }
+
+    /* ADMIN Y MODALES */
+    function toggleAdminMode() {
+      if (isAdmin) {
+        isAdmin = false;
+        document.body.classList.remove('admin-mode');
+        const btn = document.getElementById('btnAdminToggle');
+        btn.classList.remove('unlocked');
+        btn.textContent = '🔒 Admin';
+        return;
+      }
+      const clave = prompt('Ingresá la clave de administrador:');
+      if (!clave) return;
+      if (ADMIN_CLAVES.includes(clave.trim().toLowerCase())) {
+        isAdmin = true;
+        document.body.classList.add('admin-mode');
+        const btn = document.getElementById('btnAdminToggle');
+        btn.classList.add('unlocked');
+        btn.textContent = '🔓 Admin';
+      } else {
+        alert('Clave incorrecta.');
+      }
+    }
+
+    function abrirModalHtml(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function abrirModalAsignar(id) {
+      const v = vacantes.find(x => x.id === id);
+      if (!v) return;
+      const avisoCupo = v.cupoRestante !== null
+        ? `<div class="sheet-hint" style="color:#92400e;font-weight:700;">Cupo actual de ${escHtml(v.cargo)}: ${v.cupoRestante} mód. (se descontarán ${extraerNumeroModulos(v.modulos)} mód.)</div>`
+        : '';
+      abrirModalHtml(`
+        <div class="modal-header"><h3>Asignar Docente</h3><button class="btn-close" onclick="cerrarModal()">✕</button></div>
+        <div class="sheet-hint">${escHtml(v.cargo)} • ${escHtml(v.escuela)}</div>
+        ${avisoCupo}
+        <div class="form-group">
+          <label>Nombre y Apellido / DNI</label>
+          <input type="text" id="inpDocente" value="${escHtml(v.cubiertoPor)}" placeholder="Ej: PÉREZ JUAN - 30.123.456">
+        </div>
+        <button class="btn-primary-full" data-id="${escHtml(id)}" onclick="guardarAsignacion(this.dataset.id, document.getElementById('inpDocente').value)">Guardar Asignación</button>
+        ${v.estaCubierta ? `<button class="btn-danger-outline" data-id="${escHtml(id)}" onclick="guardarAsignacion(this.dataset.id, '')">Liberar Vacante</button>` : ''}
+      `);
+    }
+
+    function guardarAsignacion(id, valor) {
+      db.ref(`vacantes/${id}`).update({ cubiertoPor: String(valor || '').trim().toUpperCase() }).then(cerrarModal);
+    }
+
+    function abrirModalCinta(id) {
+      const v = vacantes.find(x => x.id === id);
+      if (!v) return;
+      const pills = CINTAS_RAPIDAS.map(c =>
+        `<button type="button" class="ribbon-choice-btn ${v.cintaEspecial === c ? 'active-orange' : ''}" onclick="document.getElementById('inpCinta').value='${c}'">${c}</button>`
+      ).join('');
+
+      abrirModalHtml(`
+        <div class="modal-header"><h3>Cinta / Aviso Diagonal</h3><button class="btn-close" onclick="cerrarModal()">✕</button></div>
+        <div class="ribbon-choice-grid">
+          <button type="button" class="ribbon-choice-btn ${!v.cintaEspecial ? 'active-none' : ''}" onclick="document.getElementById('inpCinta').value=''">SIN CINTA</button>
+          ${pills}
+        </div>
+        <div class="form-group">
+          <label>Texto personalizado de cinta</label>
+          <input type="text" id="inpCinta" value="${escHtml(v.cintaEspecial)}" placeholder="Ej: VACANTE ÚNICA">
+        </div>
+        <button class="btn-primary-full" data-id="${escHtml(id)}" onclick="guardarCinta(this.dataset.id, document.getElementById('inpCinta').value)">Guardar Cinta</button>
+      `);
+    }
+
+    function guardarCinta(id, texto) {
+      db.ref(`vacantes/${id}`).update({ cintaEspecial: String(texto || '').trim().toUpperCase() }).then(cerrarModal);
+    }
+
+    function abrirModalModalidad(id) {
+      const v = vacantes.find(x => x.id === id);
+      if (!v) return;
+      const pills = MODALIDADES_RAPIDAS.map(m =>
+        `<button type="button" class="mod-pill-btn ${v.nivelModalidad === m ? 'active' : ''}" onclick="document.getElementById('inpMod').value='${m}'">${m}</button>`
+      ).join('');
+
+      abrirModalHtml(`
+        <div class="modal-header"><h3>Cambiar Modalidad</h3><button class="btn-close" onclick="cerrarModal()">✕</button></div>
+        <div class="modality-grid">${pills}</div>
+        <div class="form-group">
+          <label>Modalidad</label>
+          <input type="text" id="inpMod" value="${escHtml(v.nivelModalidad)}">
+        </div>
+        <button class="btn-primary-full" data-id="${escHtml(id)}" onclick="guardarModalidad(this.dataset.id, document.getElementById('inpMod').value)">Guardar Modalidad</button>
+      `);
+    }
+
+    function guardarModalidad(id, mod) {
+      const val = String(mod || '').trim().toUpperCase();
+      if (!val) return;
+      db.ref(`vacantes/${id}`).update({ nivelModalidad: val }).then(cerrarModal);
+    }
+
+    let editorSoloTI = false;
+    function setEditorCondicion(esTI) {
+      editorSoloTI = esTI;
+      document.getElementById('btnCondTIDD').className = 'cond-choice-btn' + (!esTI ? ' active-tidd' : '');
+      document.getElementById('btnCondSOLOTI').className = 'cond-choice-btn' + (esTI ? ' active-soloti' : '');
+    }
+
+    function abrirModalEditor(id) {
+      const v = id ? vacantes.find(x => x.id === id) : {
+        escuela: '', nivelModalidad: 'SECUNDARIA', codigoPid: '', cargo: '',
+        modulos: '-', curso: '-', division: '-', turno: '-', revista: '-',
+        lunes: '', martes: '', miercoles: '', jueves: '', viernes: '',
+        direccion: '', mapsUrl: '', cubiertoPor: '', soloTI: false, cintaEspecial: '',
+        cupoInicial: null
+      };
+      if (!v) return;
+      editorSoloTI = Boolean(v.soloTI);
+
+      abrirModalHtml(`
+        <div class="modal-header"><h3>${id ? 'Editar Vacante' : 'Nueva Vacante'}</h3><button class="btn-close" onclick="cerrarModal()">✕</button></div>
+        <div class="cond-toggle-grid">
+          <button type="button" id="btnCondTIDD" class="cond-choice-btn ${!editorSoloTI ? 'active-tidd' : ''}" onclick="setEditorCondicion(false)">🟢 TI y DD</button>
+          <button type="button" id="btnCondSOLOTI" class="cond-choice-btn ${editorSoloTI ? 'active-soloti' : ''}" onclick="setEditorCondicion(true)">🔵 SOLO TI</button>
+        </div>
+        <div class="form-group"><label>Escuela</label><input id="edEscuela" value="${escHtml(v.escuela)}"></div>
+        <div class="form-grid-pid">
+          <div class="form-group"><label>PID</label><input id="edPid" value="${escHtml(v.codigoPid)}"></div>
+          <div class="form-group"><label>Modalidad</label><input id="edNivel" value="${escHtml(v.nivelModalidad)}"></div>
+        </div>
+        <div class="form-group"><label>Materia / Cargo</label><input id="edCargo" value="${escHtml(v.cargo)}"></div>
+        <div class="form-grid-2">
+          <div class="form-group"><label>Curso</label><input id="edCurso" value="${escHtml(v.curso)}"></div>
+          <div class="form-group"><label>División</label><input id="edDiv" value="${escHtml(v.division)}"></div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group"><label>Módulos / Hs</label><input id="edMod" value="${escHtml(v.modulos)}"></div>
+          <div class="form-group"><label>Cupo Total Materia</label><input type="number" id="edCupo" value="${v.cupoInicial !== null ? v.cupoInicial : ''}" placeholder="Opcional (ej: 20)"></div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group"><label>Turno</label><input id="edTurno" value="${escHtml(v.turno)}"></div>
+          <div class="form-group"><label>Situación de Revista</label><input id="edRevista" value="${escHtml(v.revista)}"></div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group"><label>Lunes</label><input id="edLun" value="${escHtml(v.lunes)}"></div>
+          <div class="form-group"><label>Martes</label><input id="edMar" value="${escHtml(v.martes)}"></div>
+          <div class="form-group"><label>Miércoles</label><input id="edMie" value="${escHtml(v.miercoles)}"></div>
+          <div class="form-group"><label>Jueves</label><input id="edJue" value="${escHtml(v.jueves)}"></div>
+          <div class="form-group"><label>Viernes</label><input id="edVie" value="${escHtml(v.viernes)}"></div>
+        </div>
+        <div class="form-group"><label>Dirección</label><input id="edDir" value="${escHtml(v.direccion)}"></div>
+        <div class="form-group"><label>Link Google Maps</label><input id="edMaps" value="${escHtml(v.mapsUrl)}"></div>
+        <div class="form-group"><label>Cubierto por</label><input id="edCub" value="${escHtml(v.cubiertoPor)}"></div>
+        <div class="form-group"><label>Cinta / Aviso</label><input id="edCinta" value="${escHtml(v.cintaEspecial)}"></div>
+        <button class="btn-primary-full" data-id="${escHtml(id || '')}" onclick="guardarVacanteEditor(this.dataset.id)">Guardar Cambios</button>
+        ${id ? `<button class="btn-danger-outline" data-id="${escHtml(id)}" onclick="eliminarVacante(this.dataset.id)">Eliminar Vacante</button>` : ''}
+      `);
+    }
+
+    function guardarVacanteEditor(id) {
+      const targetId = id || `manual_${Date.now()}`;
+      const cupoVal = parseInt(document.getElementById('edCupo').value, 10);
+      const payload = {
+        id: targetId,
+        escuela: document.getElementById('edEscuela').value.trim() || 'Sin especificar',
+        codigoPid: document.getElementById('edPid').value.trim().toUpperCase(),
+        nivelModalidad: document.getElementById('edNivel').value.trim().toUpperCase() || 'SECUNDARIA',
+        cargo: document.getElementById('edCargo').value.trim() || 'Cargo sin especificar',
+        curso: document.getElementById('edCurso').value.trim() || '-',
+        division: document.getElementById('edDiv').value.trim() || '-',
+        modulos: document.getElementById('edMod').value.trim() || '-',
+        cupoInicial: !isNaN(cupoVal) && cupoVal > 0 ? cupoVal : null,
+        turno: document.getElementById('edTurno').value.trim() || '-',
+        revista: document.getElementById('edRevista').value.trim() || '-',
+        lunes: document.getElementById('edLun').value.trim(),
+        martes: document.getElementById('edMar').value.trim(),
+        miercoles: document.getElementById('edMie').value.trim(),
+        jueves: document.getElementById('edJue').value.trim(),
+        viernes: document.getElementById('edVie').value.trim(),
+        direccion: document.getElementById('edDir').value.trim(),
+        mapsUrl: normalizarUrlMapa(document.getElementById('edMaps').value),
+        cubiertoPor: document.getElementById('edCub').value.trim().toUpperCase(),
+        cintaEspecial: document.getElementById('edCinta').value.trim().toUpperCase(),
+        soloTI: editorSoloTI
+      };
+      db.ref(`vacantes/${targetId}`).set(payload).then(cerrarModal);
+    }
+
+    function eliminarVacante(id) {
+      if (!confirm('¿Seguro que querés eliminar esta vacante?')) return;
+      db.ref(`vacantes/${id}`).remove().then(cerrarModal);
+    }
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      estado.busqueda = e.target.value;
+      paginaActual = 1;
+      document.getElementById('btnClearSearch').style.display = estado.busqueda ? 'flex' : 'none';
+      renderizar();
+    });
+
+    iniciarBaseDeDatos();
+  </script>
+</body>
+</html>
