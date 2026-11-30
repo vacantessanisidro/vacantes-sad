@@ -82,9 +82,15 @@
       gap: 8px;
     }
 
-    .btn-refresh {
+    .header-left-group {
       grid-column: 1;
       justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-refresh {
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.22);
       color: #ffffff;
@@ -102,8 +108,24 @@
     .refresh-icon { display: inline-block; line-height: 1; }
     .btn-refresh.spinning .refresh-icon { animation: spinRefresh 0.7s linear infinite; }
     .refresh-text { display: none; }
-    @media (min-width: 480px) { .refresh-text { display: inline; } }
+    @media (min-width: 540px) { .refresh-text { display: inline; } }
     @keyframes spinRefresh { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .btn-guide {
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn-guide:active { transform: scale(0.96); background: rgba(56, 189, 248, 0.3); }
 
     .app-title { grid-column: 2; text-align: center; }
     .app-title h1 {
@@ -825,10 +847,16 @@
 
   <header class="app-header">
     <div class="header-top">
-      <button class="btn-refresh" id="btnRefresh" onclick="refrescarDatos()" title="Actualizar vacantes">
-        <span class="refresh-icon">🔄</span>
-        <span class="refresh-text">Actualizar</span>
-      </button>
+      <div class="header-left-group">
+        <button class="btn-refresh" id="btnRefresh" onclick="refrescarDatos()" title="Actualizar vacantes">
+          <span class="refresh-icon">🔄</span>
+          <span class="refresh-text">Actualizar</span>
+        </button>
+        <a class="btn-guide" href="guia.html" target="_blank" rel="noopener" title="Abrir guía rápida de uso">
+          <span>📖</span>
+          <span>Guía<span class="refresh-text"> de uso</span></span>
+        </a>
+      </div>
       <div class="app-title">
         <h1><span class="live-dot"></span> Vacantes Acto Público</h1>
         <div class="app-stats">
