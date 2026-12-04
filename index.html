@@ -1968,16 +1968,20 @@
     function guardarVacanteEditor(id) {
       const targetId = id || `manual_${Date.now()}`;
       const cupoVal = parseInt(document.getElementById('edCupo').value, 10);
+      const nuevoCupo = (!isNaN(cupoVal) && cupoVal > 0) ? cupoVal : null;
+      const nuevaModalidad = document.getElementById('edNivel').value.trim().toUpperCase() || 'SECUNDARIA';
+      const nuevoCargo = document.getElementById('edCargo').value.trim() || 'Cargo sin especificar';
+
       const payload = {
         id: targetId,
         escuela: document.getElementById('edEscuela').value.trim() || 'Sin especificar',
         codigoPid: document.getElementById('edPid').value.trim().toUpperCase(),
-        nivelModalidad: document.getElementById('edNivel').value.trim().toUpperCase() || 'SECUNDARIA',
-        cargo: document.getElementById('edCargo').value.trim() || 'Cargo sin especificar',
+        nivelModalidad: nuevaModalidad,
+        cargo: nuevoCargo,
         curso: document.getElementById('edCurso').value.trim() || '-',
         division: document.getElementById('edDiv').value.trim() || '-',
         modulos: document.getElementById('edMod').value.trim() || '-',
-        cupoInicial: !isNaN(cupoVal) && cupoVal > 0 ? cupoVal : null,
+        cupoInicial: nuevoCupo,
         turno: document.getElementById('edTurno').value.trim() || '-',
         revista: document.getElementById('edRevista').value.trim() || '-',
         lunes: document.getElementById('edLun').value.trim(),
@@ -1991,7 +1995,22 @@
         cintaEspecial: document.getElementById('edCinta').value.trim().toUpperCase(),
         soloTI: editorSoloTI
       };
-      db.ref(`vacantes/${targetId}`).set(payload).then(cerrarModal);
+
+      const updates = {};
+      updates[`vacantes/${targetId}`] = payload;
+
+      // Sincroniza el nuevo cupo (o lo borra) en todas las vacantes de la misma modalidad y materia
+      vacantes.forEach(v => {
+        if (v.id !== targetId && norm(v.nivelModalidad) === norm(nuevaModalidad) && norm(v.cargo) === norm(nuevoCargo)) {
+          updates[`vacantes/${v.id}/cupoInicial`] = nuevoCupo;
+          updates[`vacantes/${v.id}/cupo`] = null;
+        }
+      });
+
+      db.ref().update(updates).then(() => {
+        cerrarModal();
+        mostrarToast(nuevoCupo ? `📊 Cupo actualizado a ${nuevoCupo}` : '✅ Cupo eliminado de la materia');
+      });
     }
 
     function eliminarVacante(id) {
