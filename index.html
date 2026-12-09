@@ -886,6 +886,7 @@
         <button class="filter-pill" id="pillMyPicks" onclick="toggleMisElecciones()">⭐ Mis elecciones (<span id="myPicksCount">0</span>)</button>
         <button class="filter-pill" id="pillOnlyFree" onclick="toggleSoloLibres()">🟢 Solo libres</button>
         <button class="filter-pill" id="pillOnlyCovered" onclick="toggleSoloCubiertas()">🔴 Solo cubiertas</button>
+        <button class="filter-pill" id="pillPid" onclick="abrirSheet('pid')">🆔 PID: Todos ▾</button>
         <button class="filter-pill" id="pillSchool" onclick="abrirSheet('escuela')">🏫 Escuela: Todas ▾</button>
         <button class="filter-pill" id="pillShift" onclick="abrirSheet('turno')">🕒 Turno: Todos ▾</button>
         <button class="filter-pill" id="pillDays" onclick="abrirSheet('dia')">📅 Días: Todos ▾</button>
@@ -960,6 +961,7 @@
     let porPagina = 30;
     let estado = {
       niveles: [],
+      pids: [],
       escuelas: [],
       turnos: [],
       dias: [],
@@ -1056,7 +1058,7 @@
     }
 
     function norm(txt) {
-      return String(txt || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+      return String(txt || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
     }
 
     function compararNatural(a, b) {
@@ -1258,6 +1260,12 @@
       document.getElementById('pillStatFree').classList.toggle('stat-active-free', estado.soloLibres);
       document.getElementById('pillStatCov').classList.toggle('stat-active-cov', estado.soloCubiertas);
 
+      const pillPid = document.getElementById('pillPid');
+      pillPid.classList.toggle('selected', estado.pids.length > 0);
+      pillPid.textContent = estado.pids.length === 0
+        ? '🆔 PID: Todos ▾'
+        : (estado.pids.length === 1 ? `🆔 PID ${estado.pids[0]} ▾` : `🆔 PID (${estado.pids.length}) ▾`);
+
       const pillSchool = document.getElementById('pillSchool');
       pillSchool.classList.toggle('selected', estado.escuelas.length > 0);
       pillSchool.textContent = estado.escuelas.length === 0
@@ -1293,6 +1301,7 @@
     function resetearFiltros() {
       estado = {
         niveles: [],
+        pids: [],
         escuelas: [],
         turnos: [],
         dias: [],
@@ -1315,6 +1324,7 @@
       if (tipo === 'soloLibres') estado.soloLibres = false;
       if (tipo === 'soloCubiertas') estado.soloCubiertas = false;
       if (tipo === 'nivel') { estado.niveles = estado.niveles.filter(x => x !== valor); actualizarChipsNiveles(); }
+      if (tipo === 'pid') estado.pids = estado.pids.filter(x => x !== valor);
       if (tipo === 'escuela') estado.escuelas = estado.escuelas.filter(x => x !== valor);
       if (tipo === 'turno') estado.turnos = estado.turnos.filter(x => x !== valor);
       if (tipo === 'dia') estado.dias = estado.dias.filter(x => x !== valor);
@@ -1471,6 +1481,7 @@
         if (estado.soloLibres && v.estaCubierta) return false;
         if (estado.soloCubiertas && !v.estaCubierta) return false;
         if (estado.niveles.length > 0 && !estado.niveles.includes(v.nivelModalidad)) return false;
+        if (estado.pids.length > 0 && !estado.pids.includes(v.codigoPid)) return false;
         if (estado.escuelas.length > 0 && !estado.escuelas.includes(v.escuela)) return false;
         if (estado.turnos.length > 0 && !estado.turnos.includes(v.turno)) return false;
 
@@ -1512,7 +1523,7 @@
       const filtradas = filtrarVacantes();
       const elegidasOrdenadas = obtenerVacantesElegidasOrdenadas();
       const hayFiltros = estado.soloMisElecciones || estado.soloLibres || estado.soloCubiertas ||
-        estado.niveles.length > 0 || estado.escuelas.length > 0 ||
+        estado.niveles.length > 0 || estado.pids.length > 0 || estado.escuelas.length > 0 ||
         estado.turnos.length > 0 || estado.dias.length > 0 || estado.busqueda.trim() !== '';
 
       const totalFiltradas = filtradas.length;
@@ -1529,6 +1540,7 @@
       if (estado.soloLibres) tagsHtml += `<span class="active-tag" onclick="quitarTag('soloLibres','')">🟢 Solo libres <span class="tag-x">✕</span></span>`;
       if (estado.soloCubiertas) tagsHtml += `<span class="active-tag" onclick="quitarTag('soloCubiertas','')">🔴 Solo cubiertas <span class="tag-x">✕</span></span>`;
       estado.niveles.forEach(n => tagsHtml += `<span class="active-tag" data-val="${escHtml(n)}" onclick="quitarTag('nivel', this.dataset.val)">${escHtml(n)} <span class="tag-x">✕</span></span>`);
+      estado.pids.forEach(p => tagsHtml += `<span class="active-tag" data-val="${escHtml(p)}" onclick="quitarTag('pid', this.dataset.val)">🆔 ${escHtml(p)} <span class="tag-x">✕</span></span>`);
       estado.escuelas.forEach(e => tagsHtml += `<span class="active-tag" data-val="${escHtml(e)}" onclick="quitarTag('escuela', this.dataset.val)">🏫 ${escHtml(e)} <span class="tag-x">✕</span></span>`);
       estado.turnos.forEach(t => tagsHtml += `<span class="active-tag" data-val="${escHtml(t)}" onclick="quitarTag('turno', this.dataset.val)">🕒 ${escHtml(t)} <span class="tag-x">✕</span></span>`);
       estado.dias.forEach(d => {
@@ -1712,6 +1724,9 @@
 
     /* FILTROS DESPLEGABLES */
     function obtenerOpcionesSheet(tipo) {
+      if (tipo === 'pid') {
+        return [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
+      }
       if (tipo === 'escuela') {
         return [...new Set(vacantes.map(v => v.escuela).filter(Boolean))].sort(compararNatural);
       }
@@ -1729,17 +1744,19 @@
       if (!listEl) return;
 
       const opciones = obtenerOpcionesSheet(sheetTipoActual);
-      const seleccionadas = sheetTipoActual === 'escuela'
-        ? estado.escuelas
-        : (sheetTipoActual === 'turno' ? estado.turnos : estado.dias);
+      const seleccionadas = sheetTipoActual === 'pid'
+        ? estado.pids
+        : (sheetTipoActual === 'escuela'
+          ? estado.escuelas
+          : (sheetTipoActual === 'turno' ? estado.turnos : estado.dias));
 
       const qSheet = norm(sheetSearchQuery);
-      const opcionesFiltradas = (sheetTipoActual === 'escuela' && qSheet !== '')
+      const opcionesFiltradas = ((sheetTipoActual === 'escuela' || sheetTipoActual === 'pid') && qSheet !== '')
         ? opciones.filter(op => norm(op).includes(qSheet))
         : opciones;
 
       if (opcionesFiltradas.length === 0) {
-        listEl.innerHTML = `<div style="text-align:center;padding:24px 10px;color:#64748b;font-size:0.86rem;">No se encontraron escuelas con "${escHtml(sheetSearchQuery)}".</div>`;
+        listEl.innerHTML = `<div style="text-align:center;padding:24px 10px;color:#64748b;font-size:0.86rem;">No se encontraron resultados con "${escHtml(sheetSearchQuery)}".</div>`;
         return;
       }
 
@@ -1756,9 +1773,11 @@
       sheetTipoActual = tipo;
       sheetSearchQuery = '';
 
-      const titulo = tipo === 'escuela'
-        ? 'Filtrar por Escuela'
-        : (tipo === 'turno' ? 'Filtrar por Turno' : 'Filtrar por Día');
+      const titulo = tipo === 'pid'
+        ? 'Filtrar por PID'
+        : (tipo === 'escuela'
+          ? 'Filtrar por Escuela'
+          : (tipo === 'turno' ? 'Filtrar por Turno' : 'Filtrar por Día'));
 
       let html = `
         <div class="modal-header">
@@ -1768,10 +1787,13 @@
         <div class="sheet-hint">Tocá una o varias opciones</div>
       `;
 
-      if (tipo === 'escuela') {
+      if (tipo === 'escuela' || tipo === 'pid') {
+        const placeholder = tipo === 'pid'
+          ? '🔍 Escribir código PID (ej: 104, MS)...'
+          : '🔍 Escribir escuela o número (ej: 14, Técnica)...';
         html += `
           <div class="sheet-search-box">
-            <input type="text" id="inpSheetSearch" placeholder="🔍 Escribir escuela o número (ej: 14, Técnica)..." oninput="filtrarOpcionesSheet(this.value)">
+            <input type="text" id="inpSheetSearch" placeholder="${placeholder}" oninput="filtrarOpcionesSheet(this.value)">
           </div>
         `;
       }
@@ -1790,9 +1812,11 @@
 
     function toggleOpcionSheet(btn) {
       const val = btn.dataset.val;
-      const arr = sheetTipoActual === 'escuela'
-        ? estado.escuelas
-        : (sheetTipoActual === 'turno' ? estado.turnos : estado.dias);
+      const arr = sheetTipoActual === 'pid'
+        ? estado.pids
+        : (sheetTipoActual === 'escuela'
+          ? estado.escuelas
+          : (sheetTipoActual === 'turno' ? estado.turnos : estado.dias));
       const idx = arr.indexOf(val);
       if (idx === -1) arr.push(val);
       else arr.splice(idx, 1);
