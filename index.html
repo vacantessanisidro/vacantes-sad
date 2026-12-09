@@ -90,6 +90,14 @@
       gap: 6px;
     }
 
+    .header-right-group {
+      grid-column: 3;
+      justify-self: end;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .btn-refresh {
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -172,9 +180,25 @@
     .stat-pill.stat-active-free { background: rgba(34, 197, 94, 0.35); box-shadow: 0 0 0 1.5px #4ade80; color: #fff; }
     .stat-pill.stat-active-cov { background: rgba(239, 68, 68, 0.38); box-shadow: 0 0 0 1.5px #f87171; color: #fff; }
 
+    .btn-admin-banner {
+      display: none;
+      background: #ef4444;
+      border: 1px solid #fca5a5;
+      color: #ffffff;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35);
+    }
+    body.admin-mode .btn-admin-banner { display: inline-flex; }
+    .btn-admin-banner:active { transform: scale(0.96); }
+
     .btn-admin-lock {
-      grid-column: 3;
-      justify-self: end;
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.22);
       color: #ffffff;
@@ -190,9 +214,79 @@
     }
     .btn-admin-lock.unlocked { background: #f59e0b; color: #0f172a; border-color: #fbbf24; }
 
+    /* BANNER EN VIVO (PID Y PUNTAJE) */
+    .live-banner {
+      display: none;
+      background: linear-gradient(90deg, #b91c1c, #dc2626, #b91c1c);
+      color: #ffffff;
+      border-bottom: 2px solid #fca5a5;
+      padding: 9px 14px;
+      position: sticky;
+      top: 62px;
+      z-index: 45;
+      box-shadow: 0 4px 14px rgba(185, 28, 28, 0.35);
+    }
+    .live-banner.visible { display: block; }
+    .live-banner-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      text-align: center;
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+    .live-badge-pulse {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #ffffff;
+      color: #b91c1c;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      animation: pulseBanner 1.8s infinite;
+    }
+    @keyframes pulseBanner {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    .live-banner-chip {
+      background: rgba(15, 23, 42, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 2px 10px;
+      border-radius: 8px;
+      font-weight: 900;
+      font-size: 0.88rem;
+      letter-spacing: 0.3px;
+    }
+    .live-banner-note {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fef08a;
+    }
+    .btn-banner-edit-inline {
+      display: none;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      color: #ffffff;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    body.admin-mode .btn-banner-edit-inline { display: inline-flex; align-items: center; gap: 3px; }
+
     .refresh-toast {
       position: fixed;
-      top: 72px;
+      top: 105px;
       left: 50%;
       transform: translateX(-50%) translateY(-12px);
       background: #0f172a;
@@ -219,6 +313,10 @@
       position: sticky;
       top: 62px;
       z-index: 40;
+      transition: top 0.15s ease;
+    }
+    body.has-live-banner .sticky-controls {
+      top: 102px;
     }
 
     .controls-inner { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
@@ -527,6 +625,17 @@
     }
     .btn-prio:disabled { opacity: 0.35; cursor: default; }
 
+    .picked-covered-alert {
+      width: 100%;
+      background: #fef2f2;
+      border: 1.5px solid #ef4444;
+      color: #991b1b;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
     .badges-center { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
     .badge-nivel { background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 7px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; }
     .badge-pid { background: #0f172a; color: #f8fafc; padding: 3px 9px; border-radius: 7px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; }
@@ -802,7 +911,7 @@
 
     .form-group { margin-bottom: 12px; text-align: center; }
     .form-group label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; text-align: center; }
-    .form-group input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.92rem; background: #f8fafc; text-align: center; }
+    .form-group input, .form-group select { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.92rem; background: #f8fafc; text-align: center; }
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .form-grid-pid { display: grid; grid-template-columns: 1fr 1.8fr; gap: 10px; }
 
@@ -864,9 +973,16 @@
           <span class="stat-pill" id="pillStatCov" onclick="toggleSoloCubiertas()" title="Filtrar solo cubiertas">⚫ <span id="statCov">0</span> cubiertas</span>
         </div>
       </div>
-      <button class="btn-admin-lock" id="btnAdminToggle" onclick="toggleAdminMode()">🔒 Admin</button>
+      <div class="header-right-group">
+        <button class="btn-admin-banner" id="btnBannerVivo" onclick="abrirModalBannerVivo()" title="Publicar PID y puntaje en vivo">📢 <span class="refresh-text">En Vivo</span></button>
+        <button class="btn-admin-lock" id="btnAdminToggle" onclick="toggleAdminMode()">🔒 Admin</button>
+      </div>
     </div>
   </header>
+
+  <div class="live-banner" id="liveBanner">
+    <div class="live-banner-inner" id="liveBannerContent"></div>
+  </div>
 
   <div class="refresh-toast" id="refreshToast">✅ Vacantes actualizadas</div>
 
@@ -953,6 +1069,7 @@
     ];
 
     let vacantes = [];
+    let bannerVivo = { activo: false, pid: '', puntaje: '', nota: '' };
     let misEleccionesIds = cargarMisElecciones();
     let isAdmin = false;
     let sheetTipoActual = '';
@@ -1045,7 +1162,7 @@
       if (hacerScroll) {
         const feed = document.getElementById('feed');
         if (feed) {
-          const top = feed.getBoundingClientRect().top + window.scrollY - 175;
+          const top = feed.getBoundingClientRect().top + window.scrollY - 210;
           window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         }
       }
@@ -1081,6 +1198,36 @@
       const m = String(textoModulos || '').match(/(\d+(?:[.,]\d+)?)/);
       if (!m) return 0;
       return parseFloat(m[1].replace(',', '.')) || 0;
+    }
+
+    function renderizarBannerVivo() {
+      const bannerEl = document.getElementById('liveBanner');
+      const contentEl = document.getElementById('liveBannerContent');
+      if (!bannerEl || !contentEl) return;
+
+      const tieneContenido = bannerVivo && bannerVivo.activo && (bannerVivo.pid || bannerVivo.puntaje || bannerVivo.nota);
+      if (!tieneContenido) {
+        bannerEl.classList.remove('visible');
+        document.body.classList.remove('has-live-banner');
+        contentEl.innerHTML = '';
+        return;
+      }
+
+      let partes = `<span class="live-badge-pulse">🔴 EN VIVO</span>`;
+      if (bannerVivo.pid) {
+        partes += `<span>Se está cubriendo: <span class="live-banner-chip">PID ${escHtml(bannerVivo.pid)}</span></span>`;
+      }
+      if (bannerVivo.puntaje) {
+        partes += `<span>Último puntaje: <span class="live-banner-chip">${escHtml(bannerVivo.puntaje)}</span></span>`;
+      }
+      if (bannerVivo.nota) {
+        partes += `<span class="live-banner-note">• ${escHtml(bannerVivo.nota)}</span>`;
+      }
+      partes += `<button type="button" class="btn-banner-edit-inline" onclick="abrirModalBannerVivo()">✏️ Editar</button>`;
+
+      contentEl.innerHTML = partes;
+      bannerEl.classList.add('visible');
+      document.body.classList.add('has-live-banner');
     }
 
     function procesarSnapshot(snapshot) {
@@ -1159,6 +1306,17 @@
 
       db.ref('vacantes').on('value', snapshot => procesarSnapshot(snapshot));
 
+      db.ref('bannerVivo').on('value', snapshot => {
+        const data = snapshot.val() || {};
+        bannerVivo = {
+          activo: Boolean(data.activo),
+          pid: String(data.pid || '').trim().toUpperCase(),
+          puntaje: String(data.puntaje || '').trim(),
+          nota: String(data.nota || '').trim()
+        };
+        renderizarBannerVivo();
+      });
+
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && db) db.goOnline();
       });
@@ -1182,9 +1340,20 @@
       }
 
       db.goOnline();
-      db.ref('vacantes').once('value')
-        .then(snapshot => {
-          procesarSnapshot(snapshot);
+      Promise.all([
+        db.ref('vacantes').once('value'),
+        db.ref('bannerVivo').once('value')
+      ])
+        .then(([snapVac, snapBan]) => {
+          procesarSnapshot(snapVac);
+          const dataBan = snapBan.val() || {};
+          bannerVivo = {
+            activo: Boolean(dataBan.activo),
+            pid: String(dataBan.pid || '').trim().toUpperCase(),
+            puntaje: String(dataBan.puntaje || '').trim(),
+            nota: String(dataBan.nota || '').trim()
+          };
+          renderizarBannerVivo();
           const ahora = new Date();
           const hh = String(ahora.getHours()).padStart(2, '0');
           const mm = String(ahora.getMinutes()).padStart(2, '0');
@@ -1622,6 +1791,10 @@
           </div>
         ` : '';
 
+        const alertaFavoritaCubiertaHtml = (esElegida && v.estaCubierta)
+          ? `<div class="picked-covered-alert">⚠️ Esta opción de tu lista ya se cubrió</div>`
+          : '';
+
         let cupoHtml = '';
         if (v.cupoRestante !== null) {
           const agotado = v.cupoRestante === 0;
@@ -1660,6 +1833,7 @@
           <article class="card ${estadoClase} ${cintaClase} ${elegidaClase}">
             ${ribbonHtml}
             ${priorityBarHtml}
+            ${alertaFavoritaCubiertaHtml}
             <div class="badges-center">
               <span class="badge-nivel">${escHtml(v.nivelModalidad)}</span>
               ${v.codigoPid ? `<span class="badge-pid">PID ${escHtml(v.codigoPid)}</span>` : ''}
@@ -1857,6 +2031,70 @@
 
     function cerrarModal() {
       document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function abrirModalBannerVivo() {
+      const pidsUnicos = [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
+      const datalistHtml = pidsUnicos.map(p => `<option value="${escHtml(p)}">`).join('');
+
+      abrirModalHtml(`
+        <div class="modal-header">
+          <h3>📢 Cartel En Vivo (PID / Puntaje)</h3>
+          <button type="button" class="btn-close" onclick="cerrarModal()">✕</button>
+        </div>
+        <div class="sheet-hint">Se muestra fijo arriba en todos los celulares en tiempo real</div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Código PID en curso</label>
+            <input type="text" id="inpBannerPid" list="listaPidsBanner" value="${escHtml(bannerVivo.pid)}" placeholder="Ej: 10425">
+            <datalist id="listaPidsBanner">${datalistHtml}</datalist>
+          </div>
+          <div class="form-group">
+            <label>Último Puntaje</label>
+            <input type="text" id="inpBannerPuntaje" value="${escHtml(bannerVivo.puntaje)}" placeholder="Ej: 48.75">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Aviso / Listado (opcional)</label>
+          <input type="text" id="inpBannerNota" value="${escHtml(bannerVivo.nota)}" placeholder="Ej: Listado Oficial • Cuarto intermedio hasta 14:30">
+        </div>
+        <button type="button" class="btn-primary-full" onclick="guardarBannerVivo(true)">🔴 Publicar / Actualizar En Vivo</button>
+        ${bannerVivo.activo ? `<button type="button" class="btn-danger-outline" onclick="guardarBannerVivo(false)">Apagar cartel en vivo</button>` : ''}
+      `);
+    }
+
+    function guardarBannerVivo(activar) {
+      if (!activar) {
+        db.ref('bannerVivo').set({
+          activo: false,
+          pid: '',
+          puntaje: '',
+          nota: ''
+        }).then(() => {
+          cerrarModal();
+          mostrarToast('Cartel en vivo apagado');
+        });
+        return;
+      }
+
+      const pid = document.getElementById('inpBannerPid').value.trim().toUpperCase();
+      const puntaje = document.getElementById('inpBannerPuntaje').value.trim();
+      const nota = document.getElementById('inpBannerNota').value.trim();
+
+      if (!pid && !puntaje && !nota) {
+        alert('Completá al menos el PID, el puntaje o un aviso para publicar.');
+        return;
+      }
+
+      db.ref('bannerVivo').set({
+        activo: true,
+        pid,
+        puntaje,
+        nota
+      }).then(() => {
+        cerrarModal();
+        mostrarToast('🔴 Cartel en vivo publicado');
+      });
     }
 
     function abrirModalAsignar(id) {
