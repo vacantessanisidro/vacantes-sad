@@ -180,6 +180,24 @@
     .stat-pill.stat-active-free { background: rgba(34, 197, 94, 0.35); box-shadow: 0 0 0 1.5px #4ade80; color: #fff; }
     .stat-pill.stat-active-cov { background: rgba(239, 68, 68, 0.38); box-shadow: 0 0 0 1.5px #f87171; color: #fff; }
 
+    .btn-admin-pid {
+      display: none;
+      background: #2563eb;
+      border: 1px solid #93c5fd;
+      color: #ffffff;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
+    body.admin-mode .btn-admin-pid { display: inline-flex; }
+    .btn-admin-pid:active { transform: scale(0.96); }
+
     .btn-admin-banner {
       display: none;
       background: #ef4444;
@@ -300,7 +318,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 90;
+      z-index: 120;
       white-space: nowrap;
     }
     .refresh-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -871,6 +889,7 @@
     @media (min-width: 640px) {
       .backdrop.open { align-items: center; padding: 16px; }
       .modal-box { border-radius: 18px; }
+      .modal-box.modal-wide { max-width: 880px; }
       .feed-container { grid-template-columns: repeat(2, 1fr); }
       .results-wrapper { grid-column: 1 / -1; }
     }
@@ -950,6 +969,195 @@
     }
     .sheet-option.selected { color: var(--primary); font-weight: 800; background: var(--primary-light); border-radius: 10px; }
     .sheet-footer { position: sticky; bottom: -24px; background: #ffffff; padding-top: 10px; padding-bottom: 6px; margin-top: 8px; border-top: 1px solid var(--border); }
+
+    /* CARGA RÁPIDA POR PID (ESTILO PLANILLA EN VIVO) */
+    .pid-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pid-select-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .pid-select-group select {
+      height: 40px;
+      padding: 0 10px;
+      border: 1.5px solid var(--primary);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      background: #ffffff;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .btn-pid-live-sync {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-pid-live-sync:active { transform: scale(0.96); }
+
+    .pid-cupo-badge {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .pid-cupo-badge.agotado {
+      background: #fee2e2;
+      border-color: #ef4444;
+      color: #991b1b;
+    }
+
+    .pid-fast-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .pid-row {
+      display: grid;
+      grid-template-columns: 1.25fr 1.45fr auto;
+      gap: 8px;
+      align-items: center;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .pid-row.row-covered {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    @media (max-width: 640px) {
+      .pid-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+    }
+
+    .pid-row-info {
+      text-align: left;
+      line-height: 1.28;
+    }
+    .pid-row-school {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .pid-row-meta {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .pid-tag-ti {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      margin-right: 4px;
+    }
+    .pid-tag-ti.soloti { background: #dbeafe; color: #1e40af; }
+    .pid-tag-ti.tidd { background: #dcfce7; color: #166534; }
+
+    .pid-row-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pid-row-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 10px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #f8fafc;
+      outline: none;
+    }
+    .pid-row-input:focus {
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .pid-row-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+    .btn-pid-repeat {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-pid-repeat:active { transform: scale(0.95); }
+
+    .btn-pid-clear {
+      background: #fff;
+      color: #dc2626;
+      border: 1px solid #fca5a5;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .pid-save-status {
+      font-size: 0.74rem;
+      font-weight: 800;
+      min-width: 74px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .pid-save-status.saved { color: #16a34a; }
+    .pid-save-status.saving { color: #2563eb; }
   </style>
 </head>
 <body>
@@ -974,6 +1182,7 @@
         </div>
       </div>
       <div class="header-right-group">
+        <button class="btn-admin-pid" id="btnCargaPid" onclick="abrirModalCargaPid()" title="Asignación rápida por PID">⚡ <span class="refresh-text">Carga PID</span></button>
         <button class="btn-admin-banner" id="btnBannerVivo" onclick="abrirModalBannerVivo()" title="Publicar PID y puntaje en vivo">📢 <span class="refresh-text">En Vivo</span></button>
         <button class="btn-admin-lock" id="btnAdminToggle" onclick="toggleAdminMode()">🔒 Admin</button>
       </div>
@@ -1224,6 +1433,9 @@
         partes += `<span class="live-banner-note">• ${escHtml(bannerVivo.nota)}</span>`;
       }
       partes += `<button type="button" class="btn-banner-edit-inline" onclick="abrirModalBannerVivo()">✏️ Editar</button>`;
+      if (bannerVivo.pid) {
+        partes += `<button type="button" class="btn-banner-edit-inline" data-pid="${escHtml(bannerVivo.pid)}" onclick="abrirModalCargaPid(this.dataset.pid)">⚡ Cargar PID</button>`;
+      }
 
       contentEl.innerHTML = partes;
       bannerEl.classList.add('visible');
@@ -1892,7 +2104,8 @@
         `📚 Curso: ${v.curso} ${v.division} | Mód: ${v.modulos} | Turno: ${v.turno}`,
         dias ? `🕒 ${dias}` : '',
         v.estaCubierta ? `⚫ Cubierta por: ${v.cubiertoPor}` : '🟢 Libre'
-      ].filter(Boolean).join('\n');
+      ].filter(Boolean).join('
+');
       window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank');
     }
 
@@ -2025,11 +2238,14 @@
     }
 
     function abrirModalHtml(html) {
-      document.getElementById('modalContent').innerHTML = html;
+      const modalBox = document.getElementById('modalContent');
+      modalBox.classList.remove('modal-wide');
+      modalBox.innerHTML = html;
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
     function cerrarModal() {
+      document.getElementById('modalContent').classList.remove('modal-wide');
       document.getElementById('modalBackdrop').classList.remove('open');
     }
 
@@ -2261,7 +2477,6 @@
       const updates = {};
       updates[`vacantes/${targetId}`] = payload;
 
-      // Sincroniza el nuevo cupo (o lo borra) en todas las vacantes de la misma modalidad y materia
       vacantes.forEach(v => {
         if (v.id !== targetId && norm(v.nivelModalidad) === norm(nuevaModalidad) && norm(v.cargo) === norm(nuevoCargo)) {
           updates[`vacantes/${v.id}/cupoInicial`] = nuevoCupo;
@@ -2278,6 +2493,224 @@
     function eliminarVacante(id) {
       if (!confirm('¿Seguro que querés eliminar esta vacante?')) return;
       db.ref(`vacantes/${id}`).remove().then(cerrarModal);
+    }
+
+    /* ============================================================
+       CARGA RÁPIDA POR PID (ESTILO PLANILLA EN VIVO)
+       ============================================================ */
+    let pidCargaActual = '';
+    let ultimoDocentePegado = '';
+
+    function abrirModalCargaPid(pidPreseleccionado) {
+      const pidsDisponibles = [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
+      if (pidsDisponibles.length === 0) {
+        alert('No hay vacantes con código PID cargado.');
+        return;
+      }
+
+      if (pidPreseleccionado && pidsDisponibles.includes(pidPreseleccionado)) {
+        pidCargaActual = pidPreseleccionado;
+      } else if (bannerVivo && bannerVivo.activo && bannerVivo.pid && pidsDisponibles.includes(bannerVivo.pid)) {
+        pidCargaActual = bannerVivo.pid;
+      } else if (!pidCargaActual || !pidsDisponibles.includes(pidCargaActual)) {
+        pidCargaActual = pidsDisponibles[0];
+      }
+
+      const optionsHtml = pidsDisponibles.map(p => {
+        const total = vacantes.filter(v => v.codigoPid === p).length;
+        const libres = vacantes.filter(v => v.codigoPid === p && !v.estaCubierta).length;
+        return `<option value="${escHtml(p)}" ${p === pidCargaActual ? 'selected' : ''}>PID ${escHtml(p)} (${libres} libres de ${total})</option>`;
+      }).join('');
+
+      abrirModalHtml(`
+        <div class="modal-header">
+          <h3>⚡ Carga Rápida por PID</h3>
+          <button type="button" class="btn-close" onclick="cerrarModal()">✕</button>
+        </div>
+        <div class="sheet-hint">Pegá el nombre y presioná <strong>Enter</strong> o <strong>Tab</strong>: se guarda en vivo automáticamente</div>
+
+        <div class="pid-toolbar">
+          <div class="pid-select-group">
+            <select id="selPidCarga" onchange="cambiarPidCarga(this.value)">
+              ${optionsHtml}
+            </select>
+            <button type="button" class="btn-pid-live-sync" onclick="publicarPidActualEnVivo()" title="Mostrar este PID en el cartel rojo En Vivo">🔴 Poner En Vivo</button>
+          </div>
+          <div id="pidCupoResumen"></div>
+        </div>
+
+        <div class="pid-fast-list" id="pidFastList"></div>
+
+        <div class="sheet-footer">
+          <button type="button" class="btn-primary-full" style="margin-top:0;" onclick="cerrarModal()">✅ Listo / Cerrar</button>
+        </div>
+      `);
+
+      document.getElementById('modalContent').classList.add('modal-wide');
+      renderizarFilasPidCarga();
+    }
+
+    function publicarPidActualEnVivo() {
+      if (!pidCargaActual) return;
+      db.ref('bannerVivo').update({
+        activo: true,
+        pid: pidCargaActual
+      }).then(() => {
+        mostrarToast(`🔴 PID ${pidCargaActual} publicado En Vivo`);
+      });
+    }
+
+    function cambiarPidCarga(nuevoPid) {
+      pidCargaActual = nuevoPid;
+      renderizarFilasPidCarga();
+    }
+
+    function renderizarFilasPidCarga() {
+      const listEl = document.getElementById('pidFastList');
+      const cupoEl = document.getElementById('pidCupoResumen');
+      if (!listEl) return;
+
+      const items = vacantes
+        .filter(v => v.codigoPid === pidCargaActual)
+        .sort((a, b) => compararNatural(a.escuela, b.escuela) || compararNatural(a.curso, b.curso));
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;padding:30px;color:#64748b;">No hay vacantes para este PID.</div>`;
+        if (cupoEl) cupoEl.innerHTML = '';
+        return;
+      }
+
+      const conCupo = items.find(x => x.cupoRestante !== null);
+      if (cupoEl) {
+        if (conCupo) {
+          const agotado = conCupo.cupoRestante === 0;
+          cupoEl.innerHTML = `<span class="pid-cupo-badge ${agotado ? 'agotado' : ''}">📊 Cupo ${escHtml(conCupo.cargo)}: ${conCupo.cupoRestante} / ${conCupo.cupoInicial} mód.</span>`;
+        } else {
+          cupoEl.innerHTML = `<span style="font-size:0.78rem;font-weight:700;color:#475569;">${escHtml(items[0].cargo)} (${items.length} vac.)</span>`;
+        }
+      }
+
+      listEl.innerHTML = items.map((v, idx) => {
+        const cursoDiv = [v.curso !== '-' ? v.curso : '', v.division !== '-' ? v.division : ''].filter(Boolean).join(' ');
+        const diasTxt = DIAS_SEMANA
+          .filter(d => v[d.key] && v[d.key] !== '-')
+          .map(d => `${d.label.slice(0, 3)} ${v[d.key]}`)
+          .join(' • ');
+        const tiBadge = v.soloTI
+          ? `<span class="pid-tag-ti soloti">SOLO TI</span>`
+          : `<span class="pid-tag-ti tidd">TI y DD</span>`;
+
+        return `
+          <div class="pid-row ${v.estaCubierta ? 'row-covered' : ''}" id="pidRow_${escHtml(v.id)}">
+            <div class="pid-row-info">
+              <div class="pid-row-school">🏫 ${escHtml(v.escuela)}</div>
+              <div class="pid-row-meta">
+                ${tiBadge}${cursoDiv ? `Curso: <strong>${escHtml(cursoDiv)}</strong> • ` : ''}${escHtml(v.modulos)} mód. (${escHtml(v.turno)})
+                ${diasTxt ? `<br>🕒 ${escHtml(diasTxt)}` : ''}
+              </div>
+            </div>
+
+            <div class="pid-row-input-wrap">
+              <input
+                type="text"
+                class="pid-row-input"
+                id="inpPid_${escHtml(v.id)}"
+                data-id="${escHtml(v.id)}"
+                data-idx="${idx}"
+                value="${escHtml(v.cubiertoPor)}"
+                placeholder="Pegar docente / DNI..."
+                onblur="guardarFilaPid(this.dataset.id, this.value)"
+                onkeydown="manejarTeclaFilaPid(event, this)"
+              >
+            </div>
+
+            <div class="pid-row-actions">
+              <button type="button" class="btn-pid-repeat" data-id="${escHtml(v.id)}" onclick="repetirUltimoDocenteFila(this.dataset.id)" title="Pegar el último docente cargado">📋 Repetir</button>
+              <button type="button" class="btn-pid-clear" data-id="${escHtml(v.id)}" onclick="limpiarFilaPid(this.dataset.id)" title="Liberar esta vacante">✕</button>
+              <span class="pid-save-status ${v.estaCubierta ? 'saved' : ''}" id="stPid_${escHtml(v.id)}">${v.estaCubierta ? '✅ Cubierta' : '⚪ Libre'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function manejarTeclaFilaPid(e, inputEl) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const idx = parseInt(inputEl.dataset.idx, 10);
+        const inputs = Array.from(document.querySelectorAll('.pid-row-input'));
+        if (inputs[idx + 1]) {
+          inputs[idx + 1].focus();
+          inputs[idx + 1].select();
+        } else {
+          inputEl.blur();
+        }
+      }
+    }
+
+    function guardarFilaPid(id, valorRaw) {
+      const v = vacantes.find(x => x.id === id);
+      if (!v) return;
+
+      const nuevoValor = String(valorRaw || '').trim().toUpperCase();
+      if (nuevoValor) {
+        ultimoDocentePegado = nuevoValor;
+      }
+
+      if (nuevoValor === v.cubiertoPor) return;
+
+      const stEl = document.getElementById(`stPid_${id}`);
+      const rowEl = document.getElementById(`pidRow_${id}`);
+      if (stEl) {
+        stEl.className = 'pid-save-status saving';
+        stEl.textContent = '⏳ Guardando';
+      }
+
+      db.ref(`vacantes/${id}`).update({ cubiertoPor: nuevoValor }).then(() => {
+        if (stEl) {
+          stEl.className = `pid-save-status ${nuevoValor ? 'saved' : ''}`;
+          stEl.textContent = nuevoValor ? '✅ Guardado' : '⚪ Libre';
+        }
+        if (rowEl) {
+          rowEl.classList.toggle('row-covered', Boolean(nuevoValor));
+        }
+        setTimeout(() => {
+          const cupoEl = document.getElementById('pidCupoResumen');
+          const items = vacantes.filter(x => x.codigoPid === pidCargaActual);
+          const conCupo = items.find(x => x.cupoRestante !== null);
+          if (cupoEl && conCupo) {
+            const agotado = conCupo.cupoRestante === 0;
+            cupoEl.innerHTML = `<span class="pid-cupo-badge ${agotado ? 'agotado' : ''}">📊 Cupo ${escHtml(conCupo.cargo)}: ${conCupo.cupoRestante} / ${conCupo.cupoInicial} mód.</span>`;
+          }
+          const sel = document.getElementById('selPidCarga');
+          if (sel) {
+            Array.from(sel.options).forEach(opt => {
+              const p = opt.value;
+              const tot = vacantes.filter(x => x.codigoPid === p).length;
+              const lib = vacantes.filter(x => x.codigoPid === p && !x.estaCubierta).length;
+              opt.textContent = `PID ${p} (${lib} libres de ${tot})`;
+            });
+          }
+        }, 120);
+      });
+    }
+
+    function repetirUltimoDocenteFila(id) {
+      if (!ultimoDocentePegado) {
+        mostrarToast('⚠️ Primero pegá un nombre en alguna fila');
+        return;
+      }
+      const inp = document.getElementById(`inpPid_${id}`);
+      if (!inp) return;
+      inp.value = ultimoDocentePegado;
+      guardarFilaPid(id, ultimoDocentePegado);
+    }
+
+    function limpiarFilaPid(id) {
+      const inp = document.getElementById(`inpPid_${id}`);
+      if (!inp) return;
+      inp.value = '';
+      guardarFilaPid(id, '');
     }
 
     document.getElementById('searchInput').addEventListener('input', e => {
