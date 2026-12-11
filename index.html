@@ -987,21 +987,51 @@
     .pid-select-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex: 1;
-      min-width: 220px;
+      min-width: 240px;
     }
 
-    .pid-select-group select {
+    .pid-combo-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
+
+    .pid-combo-input {
+      width: 100%;
       height: 40px;
-      padding: 0 10px;
+      padding: 0 32px 0 12px;
       border: 1.5px solid var(--primary);
       border-radius: 10px;
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       font-weight: 800;
+      text-transform: uppercase;
       background: #ffffff;
       color: var(--text);
-      flex: 1;
+      outline: none;
+    }
+
+    .pid-combo-input:focus {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    .btn-pid-combo-clear {
+      position: absolute;
+      right: 8px;
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .btn-pid-live-sync {
@@ -2500,6 +2530,16 @@
     let pidCargaActual = '';
     let ultimoDocentePegado = '';
 
+    function construirOpcionesDatalistPid() {
+      const pidsDisponibles = [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
+      return pidsDisponibles.map(p => {
+        const total = vacantes.filter(v => v.codigoPid === p).length;
+        const libres = vacantes.filter(v => v.codigoPid === p && !v.estaCubierta).length;
+        const cargoRef = vacantes.find(v => v.codigoPid === p)?.cargo || '';
+        return `<option value="${escHtml(p)}">${escHtml(cargoRef)} (${libres} libres de ${total})</option>`;
+      }).join('');
+    }
+
     function abrirModalCargaPid(pidPreseleccionado) {
       const pidsDisponibles = [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
       if (pidsDisponibles.length === 0) {
@@ -2515,24 +2555,31 @@
         pidCargaActual = pidsDisponibles[0];
       }
 
-      const optionsHtml = pidsDisponibles.map(p => {
-        const total = vacantes.filter(v => v.codigoPid === p).length;
-        const libres = vacantes.filter(v => v.codigoPid === p && !v.estaCubierta).length;
-        return `<option value="${escHtml(p)}" ${p === pidCargaActual ? 'selected' : ''}>PID ${escHtml(p)} (${libres} libres de ${total})</option>`;
-      }).join('');
-
       abrirModalHtml(`
         <div class="modal-header">
           <h3>⚡ Carga Rápida por PID</h3>
           <button type="button" class="btn-close" onclick="cerrarModal()">✕</button>
         </div>
-        <div class="sheet-hint">Pegá el nombre y presioná <strong>Enter</strong> o <strong>Tab</strong>: se guarda en vivo automáticamente</div>
+        <div class="sheet-hint">Escribí o elegí un PID de la lista. Pegá el docente y presioná <strong>Enter</strong> o <strong>Tab</strong></div>
 
         <div class="pid-toolbar">
           <div class="pid-select-group">
-            <select id="selPidCarga" onchange="cambiarPidCarga(this.value)">
-              ${optionsHtml}
-            </select>
+            <div class="pid-combo-wrap">
+              <input
+                type="text"
+                id="inpPidCarga"
+                class="pid-combo-input"
+                list="datalistPidsCarga"
+                value="${escHtml(pidCargaActual)}"
+                placeholder="Escribí o elegí PID..."
+                oninput="cambiarPidCarga(this.value)"
+                onchange="cambiarPidCarga(this.value)"
+              >
+              <button type="button" class="btn-pid-combo-clear" onclick="limpiarInputPidCarga()" title="Borrar para ver toda la lista desplegable">✕</button>
+              <datalist id="datalistPidsCarga">
+                ${construirOpcionesDatalistPid()}
+              </datalist>
+            </div>
             <button type="button" class="btn-pid-live-sync" onclick="publicarPidActualEnVivo()" title="Mostrar este PID en el cartel rojo En Vivo">🔴 Poner En Vivo</button>
           </div>
           <div id="pidCupoResumen"></div>
@@ -2549,8 +2596,22 @@
       renderizarFilasPidCarga();
     }
 
+    function limpiarInputPidCarga() {
+      const inp = document.getElementById('inpPidCarga');
+      if (!inp) return;
+      inp.value = '';
+      pidCargaActual = '';
+      renderizarFilasPidCarga();
+      inp.focus();
+    }
+
     function publicarPidActualEnVivo() {
-      if (!pidCargaActual) return;
+      const valActual = (document.getElementById('inpPidCarga')?.value || pidCargaActual || '').trim().toUpperCase();
+      if (!valActual) {
+        mostrarToast('⚠️ Escribí o elegí un PID primero');
+        return;
+      }
+      pidCargaActual = valActual;
       db.ref('bannerVivo').update({
         activo: true,
         pid: pidCargaActual
@@ -2560,8 +2621,14 @@
     }
 
     function cambiarPidCarga(nuevoPid) {
-      pidCargaActual = nuevoPid;
+      pidCargaActual = String(nuevoPid || '').trim().toUpperCase();
       renderizarFilasPidCarga();
+    }
+
+    function seleccionarSugerenciaPid(pid) {
+      const inp = document.getElementById('inpPidCarga');
+      if (inp) inp.value = pid;
+      cambiarPidCarga(pid);
     }
 
     function renderizarFilasPidCarga() {
@@ -2574,7 +2641,18 @@
         .sort((a, b) => compararNatural(a.escuela, b.escuela) || compararNatural(a.curso, b.curso));
 
       if (items.length === 0) {
-        listEl.innerHTML = `<div style="text-align:center;padding:30px;color:#64748b;">No hay vacantes para este PID.</div>`;
+        const coincidencias = pidCargaActual
+          ? [...new Set(vacantes.map(v => v.codigoPid).filter(p => p && p.includes(pidCargaActual)))].sort(compararNatural).slice(0, 12)
+          : [];
+        const sugerenciasHtml = coincidencias.length > 0
+          ? `<div style="margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;">
+              ${coincidencias.map(p => `<button type="button" class="btn-pid-repeat" data-pid="${escHtml(p)}" onclick="seleccionarSugerenciaPid(this.dataset.pid)">PID ${escHtml(p)}</button>`).join('')}
+             </div>`
+          : '';
+        listEl.innerHTML = `<div style="text-align:center;padding:26px 14px;color:#64748b;">
+          ${pidCargaActual ? `No hay vacantes con PID exacto <strong>"${escHtml(pidCargaActual)}"</strong>.` : 'Escribí o desplegá la lista de arriba para elegir un PID.'}
+          ${sugerenciasHtml}
+        </div>`;
         if (cupoEl) cupoEl.innerHTML = '';
         return;
       }
@@ -2681,14 +2759,9 @@
             const agotado = conCupo.cupoRestante === 0;
             cupoEl.innerHTML = `<span class="pid-cupo-badge ${agotado ? 'agotado' : ''}">📊 Cupo ${escHtml(conCupo.cargo)}: ${conCupo.cupoRestante} / ${conCupo.cupoInicial} mód.</span>`;
           }
-          const sel = document.getElementById('selPidCarga');
-          if (sel) {
-            Array.from(sel.options).forEach(opt => {
-              const p = opt.value;
-              const tot = vacantes.filter(x => x.codigoPid === p).length;
-              const lib = vacantes.filter(x => x.codigoPid === p && !x.estaCubierta).length;
-              opt.textContent = `PID ${p} (${lib} libres de ${tot})`;
-            });
+          const dl = document.getElementById('datalistPidsCarga');
+          if (dl) {
+            dl.innerHTML = construirOpcionesDatalistPid();
           }
         }, 120);
       });
