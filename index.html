@@ -1059,39 +1059,7 @@
       justify-content: center;
     }
 
-    .pid-puntaje-wrap {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex: 0.85;
-      min-width: 155px;
-    }
 
-    .pid-puntaje-input {
-      width: 100%;
-      height: 40px;
-      padding: 0 10px;
-      border: 1.5px solid #fca5a5;
-      border-radius: 10px;
-      font-size: 0.86rem;
-      font-weight: 800;
-      text-align: center;
-      background: #fef2f2;
-      color: #991b1b;
-      outline: none;
-    }
-
-    .pid-puntaje-input::placeholder {
-      color: #b91c1c;
-      opacity: 0.65;
-      font-weight: 700;
-    }
-
-    .pid-puntaje-input:focus {
-      background: #ffffff;
-      border-color: #dc2626;
-      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
-    }
 
     .btn-pid-live-sync {
       background: #dc2626;
@@ -1136,8 +1104,8 @@
 
     .pid-row {
       display: grid;
-      grid-template-columns: 1.25fr 1.45fr auto;
-      gap: 8px;
+      grid-template-columns: 1.2fr 1.3fr 0.6fr auto;
+      gap: 7px;
       align-items: center;
       background: #ffffff;
       border: 1.5px solid var(--border);
@@ -1150,7 +1118,31 @@
       border-color: #94a3b8;
     }
 
-    @media (max-width: 640px) {
+    .pid-row-pje-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 8px;
+      border: 1.5px solid #fca5a5;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-align: center;
+      background: #fef2f2;
+      color: #991b1b;
+      outline: none;
+    }
+    .pid-row-pje-input::placeholder {
+      color: #b91c1c;
+      opacity: 0.55;
+      font-weight: 700;
+    }
+    .pid-row-pje-input:focus {
+      background: #ffffff;
+      border-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+    }
+
+    @media (max-width: 700px) {
       .pid-row {
         grid-template-columns: 1fr;
         gap: 6px;
@@ -1557,6 +1549,7 @@
           jueves: String(item.jueves || '').trim(),
           viernes: String(item.viernes || '').trim(),
           cubiertoPor: cub,
+          puntajeAsignado: String(item.puntajeAsignado || '').trim(),
           estaCubierta: cub !== '' && cub !== '-',
           direccion: String(item.direccion || '').trim(),
           mapsUrl: normalizarUrlMapa(item.mapsUrl),
@@ -1616,10 +1609,6 @@
           nota: String(data.nota || '').trim()
         };
         renderizarBannerVivo();
-        const inpPuntajeModal = document.getElementById('inpPidPuntajeVivo');
-        if (inpPuntajeModal && document.activeElement !== inpPuntajeModal) {
-          inpPuntajeModal.value = bannerVivo.puntaje;
-        }
       });
 
       document.addEventListener('visibilitychange', () => {
@@ -2592,7 +2581,6 @@
        ============================================================ */
     let pidCargaActual = '';
     let pidEscuelaFiltro = '';
-    let ultimoDocentePegado = '';
 
     function construirOpcionesDatalistPid() {
       const pidsDisponibles = [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
@@ -2650,7 +2638,7 @@
           <h3>⚡ Carga Rápida por PID</h3>
           <button type="button" class="btn-close" onclick="cerrarModal()">✕</button>
         </div>
-        <div class="sheet-hint">Escribí o elegí un PID y filtrá por escuela si querés. Pegá el docente y presioná <strong>Enter</strong> o <strong>Tab</strong></div>
+        <div class="sheet-hint">Pegá el <strong>Docente</strong> y al lado su <strong>Puntaje (Pje)</strong> (o pegá ambas columnas juntas desde Excel): el puntaje se refleja solo en <strong>En Vivo</strong></div>
 
         <div class="pid-toolbar">
           <div class="pid-select-group">
@@ -2670,20 +2658,7 @@
                 ${construirOpcionesDatalistPid()}
               </datalist>
             </div>
-          </div>
-          <div class="pid-puntaje-wrap">
-            <input
-              type="text"
-              id="inpPidPuntajeVivo"
-              class="pid-puntaje-input"
-              value="${escHtml(bannerVivo?.puntaje || '')}"
-              placeholder="Puntaje En Vivo..."
-              title="Escribí el puntaje y se actualiza automático en el cartel En Vivo"
-              oninput="programarSyncPuntajeVivo()"
-              onblur="sincronizarPidYPuntajeEnVivo(true)"
-              onkeydown="if(event.key==='Enter'){ event.preventDefault(); sincronizarPidYPuntajeEnVivo(true); }"
-            >
-            <button type="button" class="btn-pid-live-sync" onclick="sincronizarPidYPuntajeEnVivo(true)" title="Publicar ahora PID y puntaje en el cartel rojo En Vivo">🔴 En Vivo</button>
+            <button type="button" class="btn-pid-live-sync" onclick="publicarPidActualEnVivo()" title="Mostrar este PID en el cartel rojo En Vivo">🔴 Poner En Vivo</button>
           </div>
           <div class="pid-school-filter-wrap">
             <select id="selPidEscuela" class="pid-school-select" onchange="cambiarFiltroEscuelaPid(this.value)" title="Filtrar vacantes de este PID por escuela">
@@ -2714,46 +2689,22 @@
       inp.focus();
     }
 
-    let timerSyncPuntajeVivo = null;
-
-    function programarSyncPuntajeVivo() {
-      if (timerSyncPuntajeVivo) clearTimeout(timerSyncPuntajeVivo);
-      timerSyncPuntajeVivo = setTimeout(() => {
-        sincronizarPidYPuntajeEnVivo(false);
-      }, 450);
-    }
-
-    function sincronizarPidYPuntajeEnVivo(mostrarAviso) {
-      if (timerSyncPuntajeVivo) {
-        clearTimeout(timerSyncPuntajeVivo);
-        timerSyncPuntajeVivo = null;
-      }
-      const inpPid = document.getElementById('inpPidCarga');
-      const inpPuntaje = document.getElementById('inpPidPuntajeVivo');
-      const pidVal = (inpPid ? inpPid.value : pidCargaActual || '').trim().toUpperCase();
-      const puntajeVal = (inpPuntaje ? inpPuntaje.value : (bannerVivo?.puntaje || '')).trim();
-
-      if (!pidVal && !puntajeVal) {
-        if (mostrarAviso) mostrarToast('⚠️ Escribí un PID o un puntaje primero');
-        return;
-      }
-
-      if (pidVal) pidCargaActual = pidVal;
-
-      const payload = { activo: true };
-      if (pidVal) payload.pid = pidVal;
-      payload.puntaje = puntajeVal;
-
-      db.ref('bannerVivo').update(payload).then(() => {
-        if (mostrarAviso) {
-          const partes = [pidVal ? `PID ${pidVal}` : '', puntajeVal ? `Puntaje ${puntajeVal}` : ''].filter(Boolean).join(' • ');
-          mostrarToast(`🔴 En Vivo: ${partes}`);
-        }
-      });
-    }
+    let ultimoDocentePegado = '';
+    let ultimoPuntajePegado = '';
 
     function publicarPidActualEnVivo() {
-      sincronizarPidYPuntajeEnVivo(true);
+      const valActual = (document.getElementById('inpPidCarga')?.value || pidCargaActual || '').trim().toUpperCase();
+      if (!valActual) {
+        mostrarToast('⚠️ Escribí o elegí un PID primero');
+        return;
+      }
+      pidCargaActual = valActual;
+      db.ref('bannerVivo').update({
+        activo: true,
+        pid: pidCargaActual
+      }).then(() => {
+        mostrarToast(`🔴 PID ${pidCargaActual} publicado En Vivo`);
+      });
     }
 
     function cambiarPidCarga(nuevoPid) {
@@ -2834,14 +2785,30 @@
                 data-id="${escHtml(v.id)}"
                 data-idx="${idx}"
                 value="${escHtml(v.cubiertoPor)}"
-                placeholder="Pegar docente / DNI..."
-                onblur="guardarFilaPid(this.dataset.id, this.value)"
-                onkeydown="manejarTeclaFilaPid(event, this)"
+                placeholder="Docente / DNI..."
+                onpaste="manejarPegadoFilaPid(event, this.dataset.id)"
+                onblur="guardarFilaPid(this.dataset.id)"
+                onkeydown="manejarTeclaDocenteFilaPid(event, this)"
+              >
+            </div>
+
+            <div class="pid-row-pje-wrap">
+              <input
+                type="text"
+                class="pid-row-pje-input"
+                id="inpPje_${escHtml(v.id)}"
+                data-id="${escHtml(v.id)}"
+                data-idx="${idx}"
+                value="${escHtml(v.puntajeAsignado)}"
+                placeholder="Pje"
+                title="Puntaje (se publica automático en En Vivo)"
+                onblur="guardarFilaPid(this.dataset.id)"
+                onkeydown="manejarTeclaPjeFilaPid(event, this)"
               >
             </div>
 
             <div class="pid-row-actions">
-              <button type="button" class="btn-pid-repeat" data-id="${escHtml(v.id)}" onclick="repetirUltimoDocenteFila(this.dataset.id)" title="Pegar el último docente cargado">📋 Repetir</button>
+              <button type="button" class="btn-pid-repeat" data-id="${escHtml(v.id)}" onclick="repetirUltimoDocenteFila(this.dataset.id)" title="Repetir último docente y puntaje">📋 Repetir</button>
               <button type="button" class="btn-pid-clear" data-id="${escHtml(v.id)}" onclick="limpiarFilaPid(this.dataset.id)" title="Liberar esta vacante">✕</button>
               <span class="pid-save-status ${v.estaCubierta ? 'saved' : ''}" id="stPid_${escHtml(v.id)}">${v.estaCubierta ? '✅ Cubierta' : '⚪ Libre'}</span>
             </div>
@@ -2850,30 +2817,69 @@
       }).join('');
     }
 
-    function manejarTeclaFilaPid(e, inputEl) {
+    function manejarPegadoFilaPid(e, id) {
+      const texto = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      if (texto.includes('\t')) {
+        const partes = texto.split('\t').map(s => s.trim()).filter(Boolean);
+        if (partes.length >= 2) {
+          e.preventDefault();
+          const inpDoc = document.getElementById(`inpPid_${id}`);
+          const inpPje = document.getElementById(`inpPje_${id}`);
+          if (inpDoc) inpDoc.value = partes[0].toUpperCase();
+          if (inpPje) inpPje.value = partes[1];
+          guardarFilaPid(id);
+        }
+      }
+    }
+
+    function manejarTeclaDocenteFilaPid(e, inputEl) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        const idx = parseInt(inputEl.dataset.idx, 10);
-        const inputs = Array.from(document.querySelectorAll('.pid-row-input'));
-        if (inputs[idx + 1]) {
-          inputs[idx + 1].focus();
-          inputs[idx + 1].select();
+        const id = inputEl.dataset.id;
+        const inpPje = document.getElementById(`inpPje_${id}`);
+        if (inpPje) {
+          inpPje.focus();
+          inpPje.select();
         } else {
           inputEl.blur();
         }
       }
     }
 
-    function guardarFilaPid(id, valorRaw) {
+    function manejarTeclaPjeFilaPid(e, inputEl) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const idx = parseInt(inputEl.dataset.idx, 10);
+        const inputsDoc = Array.from(document.querySelectorAll('.pid-row-input'));
+        if (inputsDoc[idx + 1]) {
+          inputsDoc[idx + 1].focus();
+          inputsDoc[idx + 1].select();
+        } else {
+          inputEl.blur();
+        }
+      }
+    }
+
+    function guardarFilaPid(id) {
       const v = vacantes.find(x => x.id === id);
       if (!v) return;
 
-      const nuevoValor = String(valorRaw || '').trim().toUpperCase();
-      if (nuevoValor) {
-        ultimoDocentePegado = nuevoValor;
+      const inpDoc = document.getElementById(`inpPid_${id}`);
+      const inpPje = document.getElementById(`inpPje_${id}`);
+      const nuevoDocente = String(inpDoc ? inpDoc.value : v.cubiertoPor).trim().toUpperCase();
+      const nuevoPuntaje = String(inpPje ? inpPje.value : v.puntajeAsignado).trim();
+
+      if (nuevoDocente) {
+        ultimoDocentePegado = nuevoDocente;
+      }
+      if (nuevoPuntaje) {
+        ultimoPuntajePegado = nuevoPuntaje;
       }
 
-      if (nuevoValor === v.cubiertoPor) return;
+      const cambioDocente = nuevoDocente !== v.cubiertoPor;
+      const cambioPuntaje = nuevoPuntaje !== v.puntajeAsignado;
+
+      if (!cambioDocente && !cambioPuntaje) return;
 
       const stEl = document.getElementById(`stPid_${id}`);
       const rowEl = document.getElementById(`pidRow_${id}`);
@@ -2882,13 +2888,34 @@
         stEl.textContent = '⏳ Guardando';
       }
 
-      db.ref(`vacantes/${id}`).update({ cubiertoPor: nuevoValor }).then(() => {
+      const promesas = [
+        db.ref(`vacantes/${id}`).update({
+          cubiertoPor: nuevoDocente,
+          puntajeAsignado: nuevoPuntaje
+        })
+      ];
+
+      if (nuevoPuntaje) {
+        const payloadVivo = {
+          activo: true,
+          puntaje: nuevoPuntaje
+        };
+        if (pidCargaActual) {
+          payloadVivo.pid = pidCargaActual;
+        }
+        promesas.push(db.ref('bannerVivo').update(payloadVivo));
+      }
+
+      Promise.all(promesas).then(() => {
         if (stEl) {
-          stEl.className = `pid-save-status ${nuevoValor ? 'saved' : ''}`;
-          stEl.textContent = nuevoValor ? '✅ Guardado' : '⚪ Libre';
+          stEl.className = `pid-save-status ${nuevoDocente ? 'saved' : ''}`;
+          stEl.textContent = nuevoDocente ? '✅ Guardado' : '⚪ Libre';
         }
         if (rowEl) {
-          rowEl.classList.toggle('row-covered', Boolean(nuevoValor));
+          rowEl.classList.toggle('row-covered', Boolean(nuevoDocente));
+        }
+        if (nuevoPuntaje && cambioPuntaje) {
+          mostrarToast(`🔴 En Vivo actualizado: Pje ${nuevoPuntaje}`);
         }
         setTimeout(() => {
           const cupoEl = document.getElementById('pidCupoResumen');
@@ -2908,21 +2935,23 @@
     }
 
     function repetirUltimoDocenteFila(id) {
-      if (!ultimoDocentePegado) {
-        mostrarToast('⚠️ Primero pegá un nombre en alguna fila');
+      if (!ultimoDocentePegado && !ultimoPuntajePegado) {
+        mostrarToast('⚠️ Primero pegá un docente o puntaje en alguna fila');
         return;
       }
-      const inp = document.getElementById(`inpPid_${id}`);
-      if (!inp) return;
-      inp.value = ultimoDocentePegado;
-      guardarFilaPid(id, ultimoDocentePegado);
+      const inpDoc = document.getElementById(`inpPid_${id}`);
+      const inpPje = document.getElementById(`inpPje_${id}`);
+      if (inpDoc && ultimoDocentePegado) inpDoc.value = ultimoDocentePegado;
+      if (inpPje && ultimoPuntajePegado) inpPje.value = ultimoPuntajePegado;
+      guardarFilaPid(id);
     }
 
     function limpiarFilaPid(id) {
-      const inp = document.getElementById(`inpPid_${id}`);
-      if (!inp) return;
-      inp.value = '';
-      guardarFilaPid(id, '');
+      const inpDoc = document.getElementById(`inpPid_${id}`);
+      const inpPje = document.getElementById(`inpPje_${id}`);
+      if (inpDoc) inpDoc.value = '';
+      if (inpPje) inpPje.value = '';
+      guardarFilaPid(id);
     }
 
     document.getElementById('searchInput').addEventListener('input', e => {
