@@ -1059,6 +1059,40 @@
       justify-content: center;
     }
 
+    .pid-puntaje-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0.85;
+      min-width: 155px;
+    }
+
+    .pid-puntaje-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 10px;
+      border: 1.5px solid #fca5a5;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-align: center;
+      background: #fef2f2;
+      color: #991b1b;
+      outline: none;
+    }
+
+    .pid-puntaje-input::placeholder {
+      color: #b91c1c;
+      opacity: 0.65;
+      font-weight: 700;
+    }
+
+    .pid-puntaje-input:focus {
+      background: #ffffff;
+      border-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+    }
+
     .btn-pid-live-sync {
       background: #dc2626;
       color: #ffffff;
@@ -1582,6 +1616,10 @@
           nota: String(data.nota || '').trim()
         };
         renderizarBannerVivo();
+        const inpPuntajeModal = document.getElementById('inpPidPuntajeVivo');
+        if (inpPuntajeModal && document.activeElement !== inpPuntajeModal) {
+          inpPuntajeModal.value = bannerVivo.puntaje;
+        }
       });
 
       document.addEventListener('visibilitychange', () => {
@@ -2632,7 +2670,20 @@
                 ${construirOpcionesDatalistPid()}
               </datalist>
             </div>
-            <button type="button" class="btn-pid-live-sync" onclick="publicarPidActualEnVivo()" title="Mostrar este PID en el cartel rojo En Vivo">🔴 Poner En Vivo</button>
+          </div>
+          <div class="pid-puntaje-wrap">
+            <input
+              type="text"
+              id="inpPidPuntajeVivo"
+              class="pid-puntaje-input"
+              value="${escHtml(bannerVivo?.puntaje || '')}"
+              placeholder="Puntaje En Vivo..."
+              title="Escribí el puntaje y se actualiza automático en el cartel En Vivo"
+              oninput="programarSyncPuntajeVivo()"
+              onblur="sincronizarPidYPuntajeEnVivo(true)"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); sincronizarPidYPuntajeEnVivo(true); }"
+            >
+            <button type="button" class="btn-pid-live-sync" onclick="sincronizarPidYPuntajeEnVivo(true)" title="Publicar ahora PID y puntaje en el cartel rojo En Vivo">🔴 En Vivo</button>
           </div>
           <div class="pid-school-filter-wrap">
             <select id="selPidEscuela" class="pid-school-select" onchange="cambiarFiltroEscuelaPid(this.value)" title="Filtrar vacantes de este PID por escuela">
@@ -2663,19 +2714,46 @@
       inp.focus();
     }
 
-    function publicarPidActualEnVivo() {
-      const valActual = (document.getElementById('inpPidCarga')?.value || pidCargaActual || '').trim().toUpperCase();
-      if (!valActual) {
-        mostrarToast('⚠️ Escribí o elegí un PID primero');
+    let timerSyncPuntajeVivo = null;
+
+    function programarSyncPuntajeVivo() {
+      if (timerSyncPuntajeVivo) clearTimeout(timerSyncPuntajeVivo);
+      timerSyncPuntajeVivo = setTimeout(() => {
+        sincronizarPidYPuntajeEnVivo(false);
+      }, 450);
+    }
+
+    function sincronizarPidYPuntajeEnVivo(mostrarAviso) {
+      if (timerSyncPuntajeVivo) {
+        clearTimeout(timerSyncPuntajeVivo);
+        timerSyncPuntajeVivo = null;
+      }
+      const inpPid = document.getElementById('inpPidCarga');
+      const inpPuntaje = document.getElementById('inpPidPuntajeVivo');
+      const pidVal = (inpPid ? inpPid.value : pidCargaActual || '').trim().toUpperCase();
+      const puntajeVal = (inpPuntaje ? inpPuntaje.value : (bannerVivo?.puntaje || '')).trim();
+
+      if (!pidVal && !puntajeVal) {
+        if (mostrarAviso) mostrarToast('⚠️ Escribí un PID o un puntaje primero');
         return;
       }
-      pidCargaActual = valActual;
-      db.ref('bannerVivo').update({
-        activo: true,
-        pid: pidCargaActual
-      }).then(() => {
-        mostrarToast(`🔴 PID ${pidCargaActual} publicado En Vivo`);
+
+      if (pidVal) pidCargaActual = pidVal;
+
+      const payload = { activo: true };
+      if (pidVal) payload.pid = pidVal;
+      payload.puntaje = puntajeVal;
+
+      db.ref('bannerVivo').update(payload).then(() => {
+        if (mostrarAviso) {
+          const partes = [pidVal ? `PID ${pidVal}` : '', puntajeVal ? `Puntaje ${puntajeVal}` : ''].filter(Boolean).join(' • ');
+          mostrarToast(`🔴 En Vivo: ${partes}`);
+        }
       });
+    }
+
+    function publicarPidActualEnVivo() {
+      sincronizarPidYPuntajeEnVivo(true);
     }
 
     function cambiarPidCarga(nuevoPid) {
