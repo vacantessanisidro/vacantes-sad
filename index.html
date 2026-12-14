@@ -988,8 +988,33 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      flex: 1.2;
+      min-width: 230px;
+    }
+
+    .pid-school-filter-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
       flex: 1;
-      min-width: 240px;
+      min-width: 190px;
+    }
+
+    .pid-school-select {
+      width: 100%;
+      height: 40px;
+      padding: 0 10px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: #ffffff;
+      color: var(--text);
+      outline: none;
+    }
+
+    .pid-school-select:focus {
+      border-color: var(--primary);
     }
 
     .pid-combo-wrap {
@@ -2528,6 +2553,7 @@
        CARGA RÁPIDA POR PID (ESTILO PLANILLA EN VIVO)
        ============================================================ */
     let pidCargaActual = '';
+    let pidEscuelaFiltro = '';
     let ultimoDocentePegado = '';
 
     function construirOpcionesDatalistPid() {
@@ -2540,12 +2566,38 @@
       }).join('');
     }
 
+    function actualizarSelectEscuelasPid() {
+      const selEsc = document.getElementById('selPidEscuela');
+      if (!selEsc) return;
+      const itemsPid = vacantes.filter(v => v.codigoPid === pidCargaActual);
+      const escuelasUnicas = [...new Set(itemsPid.map(v => v.escuela).filter(Boolean))].sort(compararNatural);
+
+      if (pidEscuelaFiltro && !escuelasUnicas.includes(pidEscuelaFiltro)) {
+        pidEscuelaFiltro = '';
+      }
+
+      let opts = `<option value="">🏫 Todas las escuelas (${escuelasUnicas.length})</option>`;
+      escuelasUnicas.forEach(esc => {
+        const cant = itemsPid.filter(x => x.escuela === esc).length;
+        const libres = itemsPid.filter(x => x.escuela === esc && !x.estaCubierta).length;
+        opts += `<option value="${escHtml(esc)}" ${pidEscuelaFiltro === esc ? 'selected' : ''}>${escHtml(esc)} (${libres}/${cant} libres)</option>`;
+      });
+      selEsc.innerHTML = opts;
+    }
+
+    function cambiarFiltroEscuelaPid(escuelaVal) {
+      pidEscuelaFiltro = escuelaVal || '';
+      renderizarFilasPidCarga();
+    }
+
     function abrirModalCargaPid(pidPreseleccionado) {
       const pidsDisponibles = [...new Set(vacantes.map(v => v.codigoPid).filter(Boolean))].sort(compararNatural);
       if (pidsDisponibles.length === 0) {
         alert('No hay vacantes con código PID cargado.');
         return;
       }
+
+      pidEscuelaFiltro = '';
 
       if (pidPreseleccionado && pidsDisponibles.includes(pidPreseleccionado)) {
         pidCargaActual = pidPreseleccionado;
@@ -2560,7 +2612,7 @@
           <h3>⚡ Carga Rápida por PID</h3>
           <button type="button" class="btn-close" onclick="cerrarModal()">✕</button>
         </div>
-        <div class="sheet-hint">Escribí o elegí un PID de la lista. Pegá el docente y presioná <strong>Enter</strong> o <strong>Tab</strong></div>
+        <div class="sheet-hint">Escribí o elegí un PID y filtrá por escuela si querés. Pegá el docente y presioná <strong>Enter</strong> o <strong>Tab</strong></div>
 
         <div class="pid-toolbar">
           <div class="pid-select-group">
@@ -2582,6 +2634,11 @@
             </div>
             <button type="button" class="btn-pid-live-sync" onclick="publicarPidActualEnVivo()" title="Mostrar este PID en el cartel rojo En Vivo">🔴 Poner En Vivo</button>
           </div>
+          <div class="pid-school-filter-wrap">
+            <select id="selPidEscuela" class="pid-school-select" onchange="cambiarFiltroEscuelaPid(this.value)" title="Filtrar vacantes de este PID por escuela">
+              <option value="">🏫 Todas las escuelas</option>
+            </select>
+          </div>
           <div id="pidCupoResumen"></div>
         </div>
 
@@ -2593,6 +2650,7 @@
       `);
 
       document.getElementById('modalContent').classList.add('modal-wide');
+      actualizarSelectEscuelasPid();
       renderizarFilasPidCarga();
     }
 
@@ -2622,6 +2680,8 @@
 
     function cambiarPidCarga(nuevoPid) {
       pidCargaActual = String(nuevoPid || '').trim().toUpperCase();
+      pidEscuelaFiltro = '';
+      actualizarSelectEscuelasPid();
       renderizarFilasPidCarga();
     }
 
@@ -2636,8 +2696,9 @@
       const cupoEl = document.getElementById('pidCupoResumen');
       if (!listEl) return;
 
-      const items = vacantes
-        .filter(v => v.codigoPid === pidCargaActual)
+      const itemsTodoPid = vacantes.filter(v => v.codigoPid === pidCargaActual);
+      const items = itemsTodoPid
+        .filter(v => !pidEscuelaFiltro || v.escuela === pidEscuelaFiltro)
         .sort((a, b) => compararNatural(a.escuela, b.escuela) || compararNatural(a.curso, b.curso));
 
       if (items.length === 0) {
@@ -2763,6 +2824,7 @@
           if (dl) {
             dl.innerHTML = construirOpcionesDatalistPid();
           }
+          actualizarSelectEscuelasPid();
         }, 120);
       });
     }
