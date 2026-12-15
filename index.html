@@ -1531,6 +1531,9 @@
         const rawCupo = item.cupoInicial !== undefined && item.cupoInicial !== ''
           ? parseInt(item.cupoInicial, 10)
           : (item.cupo !== undefined && item.cupo !== '' ? parseInt(item.cupo, 10) : null);
+        const rawBaseCupo = item.cupoModulosBase !== undefined && item.cupoModulosBase !== '' && item.cupoModulosBase !== null
+          ? parseFloat(item.cupoModulosBase)
+          : null;
 
         return {
           id: key,
@@ -1555,20 +1558,26 @@
           mapsUrl: normalizarUrlMapa(item.mapsUrl),
           soloTI: Boolean(item.soloTI),
           cintaEspecial: String(item.cintaEspecial || '').trim().toUpperCase(),
-          cupoInicial: !isNaN(rawCupo) && rawCupo !== null && rawCupo > 0 ? rawCupo : null
+          cupoInicial: !isNaN(rawCupo) && rawCupo !== null && rawCupo > 0 ? rawCupo : null,
+          cupoModulosBase: !isNaN(rawBaseCupo) && rawBaseCupo !== null && rawBaseCupo >= 0 ? rawBaseCupo : null
         };
       });
 
-      /* CÁLCULO DINÁMICO DE CUPO POR MODALIDAD + MATERIA/CARGO */
+      /* CÁLCULO DINÁMICO DE CUPO POR MODALIDAD + MATERIA/CARGO (SOLO DESCUENTA LO CUBIERTO DESPUÉS DE FIJAR EL CUPO) */
       const resumenCupos = {};
       listaCruda.forEach(v => {
         const claveCupo = `${norm(v.nivelModalidad)}||${norm(v.cargo)}`;
         if (!resumenCupos[claveCupo]) {
-          resumenCupos[claveCupo] = { inicial: null, cubiertos: 0 };
+          resumenCupos[claveCupo] = { inicial: null, cubiertos: 0, base: null };
         }
         if (v.cupoInicial !== null) {
           if (resumenCupos[claveCupo].inicial === null || v.cupoInicial > resumenCupos[claveCupo].inicial) {
             resumenCupos[claveCupo].inicial = v.cupoInicial;
+          }
+        }
+        if (v.cupoModulosBase !== null) {
+          if (resumenCupos[claveCupo].base === null || v.cupoModulosBase > resumenCupos[claveCupo].base) {
+            resumenCupos[claveCupo].base = v.cupoModulosBase;
           }
         }
         if (v.estaCubierta) {
@@ -1580,10 +1589,13 @@
         const claveCupo = `${norm(v.nivelModalidad)}||${norm(v.cargo)}`;
         const info = resumenCupos[claveCupo];
         const tieneCupo = info && info.inicial !== null;
-        const cupoRestante = tieneCupo ? Math.max(0, info.inicial - info.cubiertos) : null;
+        const basePrev = info && info.base !== null ? info.base : 0;
+        const descontados = tieneCupo ? Math.max(0, info.cubiertos - basePrev) : 0;
+        const cupoRestante = tieneCupo ? Math.max(0, info.inicial - descontados) : null;
         return {
           ...v,
           cupoInicial: tieneCupo ? info.inicial : null,
+          cupoModulosBase: tieneCupo ? basePrev : null,
           cupoRestante
         };
       });
@@ -2502,7 +2514,7 @@
         </div>
         <div class="form-grid-2">
           <div class="form-group"><label>Módulos / Hs</label><input id="edMod" value="${escHtml(v.modulos)}"></div>
-          <div class="form-group"><label>Cupo Total Materia</label><input type="number" id="edCupo" value="${v.cupoInicial !== null ? v.cupoInicial : ''}" placeholder="Opcional (ej: 20)"></div>
+          <div class="form-group"><label>Cupo (rige desde ahora)</label><input type="number" id="edCupo" value="${v.cupoInicial !== null ? v.cupoInicial : ''}" placeholder="Opcional (ej: 20)"></div>
         </div>
         <div class="form-grid-2">
           <div class="form-group"><label>Turno</label><input id="edTurno" value="${escHtml(v.turno)}"></div>
@@ -2530,6 +2542,23 @@
       const nuevoCupo = (!isNaN(cupoVal) && cupoVal > 0) ? cupoVal : null;
       const nuevaModalidad = document.getElementById('edNivel').value.trim().toUpperCase() || 'SECUNDARIA';
       const nuevoCargo = document.getElementById('edCargo').value.trim() || 'Cargo sin especificar';
+      const nuevoModulosTxt = document.getElementById('edMod').value.trim() || '-';
+      const nuevoCubiertoTxt = document.getElementById('edCub').value.trim().toUpperCase();
+      const estaCubAhora = nuevoCubiertoTxt !== '' && nuevoCubiertoTxt !== '-';
+
+      // Calcular cuántos módulos ya están cubiertos en este momento para que no descuenten del cupo nuevo
+      let modulosYaCubiertosBase = null;
+      if (nuevoCupo !== null) {
+        let sumaCubiertosActual = estaCubAhora ? extraerNumeroModulos(nuevoModulosTxt) : 0;
+        vacantes.forEach(v => {
+          if (v.id !== targetId && norm(v.nivelModalidad) === norm(nuevaModalidad) && norm(v.cargo) === norm(nuevoCargo)) {
+            if (v.estaCubierta) {
+              sumaCubiertosActual += extraerNumeroModulos(v.modulos);
+            }
+          }
+        });
+        modulosYaCubiertosBase = sumaCubiertosActual;
+      }
 
       const payload = {
         id: targetId,
@@ -2539,8 +2568,9 @@
         cargo: nuevoCargo,
         curso: document.getElementById('edCurso').value.trim() || '-',
         division: document.getElementById('edDiv').value.trim() || '-',
-        modulos: document.getElementById('edMod').value.trim() || '-',
+        modulos: nuevoModulosTxt,
         cupoInicial: nuevoCupo,
+        cupoModulosBase: modulosYaCubiertosBase,
         turno: document.getElementById('edTurno').value.trim() || '-',
         revista: document.getElementById('edRevista').value.trim() || '-',
         lunes: document.getElementById('edLun').value.trim(),
@@ -2550,7 +2580,7 @@
         viernes: document.getElementById('edVie').value.trim(),
         direccion: document.getElementById('edDir').value.trim(),
         mapsUrl: normalizarUrlMapa(document.getElementById('edMaps').value),
-        cubiertoPor: document.getElementById('edCub').value.trim().toUpperCase(),
+        cubiertoPor: nuevoCubiertoTxt,
         cintaEspecial: document.getElementById('edCinta').value.trim().toUpperCase(),
         soloTI: editorSoloTI
       };
@@ -2561,13 +2591,14 @@
       vacantes.forEach(v => {
         if (v.id !== targetId && norm(v.nivelModalidad) === norm(nuevaModalidad) && norm(v.cargo) === norm(nuevoCargo)) {
           updates[`vacantes/${v.id}/cupoInicial`] = nuevoCupo;
+          updates[`vacantes/${v.id}/cupoModulosBase`] = modulosYaCubiertosBase;
           updates[`vacantes/${v.id}/cupo`] = null;
         }
       });
 
       db.ref().update(updates).then(() => {
         cerrarModal();
-        mostrarToast(nuevoCupo ? `📊 Cupo actualizado a ${nuevoCupo}` : '✅ Cupo eliminado de la materia');
+        mostrarToast(nuevoCupo ? `📊 Cupo fijado en ${nuevoCupo} mód. (arranca desde ahora)` : '✅ Cupo eliminado de la materia');
       });
     }
 
