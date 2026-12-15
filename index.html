@@ -1078,19 +1078,69 @@
     }
     .btn-pid-live-sync:active { transform: scale(0.96); }
 
+    .pid-cupo-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      padding: 5px 9px;
+      border-radius: 10px;
+    }
+    .pid-cupo-box.agotado {
+      background: #fef2f2;
+      border-color: #ef4444;
+    }
     .pid-cupo-badge {
-      background: #fef3c7;
-      border: 1px solid #f59e0b;
       color: #92400e;
-      padding: 6px 10px;
-      border-radius: 9px;
       font-size: 0.78rem;
       font-weight: 800;
+      white-space: nowrap;
     }
-    .pid-cupo-badge.agotado {
-      background: #fee2e2;
-      border-color: #ef4444;
+    .pid-cupo-box.agotado .pid-cupo-badge {
       color: #991b1b;
+    }
+    .pid-cupo-input {
+      width: 72px;
+      height: 30px;
+      padding: 0 6px;
+      border: 1.5px solid #f59e0b;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-align: center;
+      background: #ffffff;
+      color: #0f172a;
+      outline: none;
+    }
+    .pid-cupo-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+    }
+    .btn-pid-cupo-save {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: none;
+      background: #d97706;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-pid-cupo-save:active { transform: scale(0.95); }
+    .btn-pid-cupo-clear {
+      height: 30px;
+      width: 28px;
+      border-radius: 7px;
+      border: 1px solid #fca5a5;
+      background: #ffffff;
+      color: #dc2626;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
     }
 
     .pid-fast-list {
@@ -2778,14 +2828,8 @@
         return;
       }
 
-      const conCupo = items.find(x => x.cupoRestante !== null);
       if (cupoEl) {
-        if (conCupo) {
-          const agotado = conCupo.cupoRestante === 0;
-          cupoEl.innerHTML = `<span class="pid-cupo-badge ${agotado ? 'agotado' : ''}">📊 Cupo ${escHtml(conCupo.cargo)}: ${conCupo.cupoRestante} / ${conCupo.cupoInicial} mód.</span>`;
-        } else {
-          cupoEl.innerHTML = `<span style="font-size:0.78rem;font-weight:700;color:#475569;">${escHtml(items[0].cargo)} (${items.length} vac.)</span>`;
-        }
+        cupoEl.innerHTML = construirHtmlControlCupoPid(items);
       }
 
       listEl.innerHTML = items.map((v, idx) => {
@@ -2951,16 +2995,95 @@
         setTimeout(() => {
           const cupoEl = document.getElementById('pidCupoResumen');
           const items = vacantes.filter(x => x.codigoPid === pidCargaActual);
-          const conCupo = items.find(x => x.cupoRestante !== null);
-          if (cupoEl && conCupo) {
-            const agotado = conCupo.cupoRestante === 0;
-            cupoEl.innerHTML = `<span class="pid-cupo-badge ${agotado ? 'agotado' : ''}">📊 Cupo ${escHtml(conCupo.cargo)}: ${conCupo.cupoRestante} / ${conCupo.cupoInicial} mód.</span>`;
+          if (cupoEl && items.length > 0) {
+            cupoEl.innerHTML = construirHtmlControlCupoPid(items);
           }
           const dl = document.getElementById('datalistPidsCarga');
           if (dl) {
             dl.innerHTML = construirOpcionesDatalistPid();
           }
           actualizarSelectEscuelasPid();
+        }, 120);
+      });
+    }
+
+    function construirHtmlControlCupoPid(items) {
+      if (!items || items.length === 0) return '';
+      const ref = items[0];
+      const conCupo = items.find(x => x.cupoRestante !== null);
+      const agotado = conCupo && conCupo.cupoRestante === 0;
+      const valActual = conCupo ? conCupo.cupoInicial : '';
+      const textoEstado = conCupo
+        ? `📊 Cupo ${escHtml(ref.cargo)}: ${conCupo.cupoRestante}/${conCupo.cupoInicial} mód.`
+        : `📊 Cupo ${escHtml(ref.cargo)}:`;
+
+      return `
+        <div class="pid-cupo-box ${agotado ? 'agotado' : ''}">
+          <span class="pid-cupo-badge">${textoEstado}</span>
+          <input
+            type="number"
+            id="inpPidCupoRapido"
+            class="pid-cupo-input"
+            value="${valActual}"
+            placeholder="Mód."
+            title="Fijar cupo en módulos (rige desde ahora)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();guardarCupoDesdePid();}"
+          >
+          <button type="button" class="btn-pid-cupo-save" onclick="guardarCupoDesdePid()" title="Aplicar cupo desde este momento">Fijar cupo</button>
+          ${conCupo ? `<button type="button" class="btn-pid-cupo-clear" onclick="guardarCupoDesdePid(true)" title="Quitar cupo de esta materia">✕</button>` : ''}
+        </div>
+      `;
+    }
+
+    function guardarCupoDesdePid(eliminar = false) {
+      const itemsPid = vacantes.filter(v => v.codigoPid === pidCargaActual);
+      if (itemsPid.length === 0) return;
+
+      const ref = itemsPid[0];
+      const modalidadObj = ref.nivelModalidad;
+      const cargoObj = ref.cargo;
+
+      let nuevoCupo = null;
+      if (!eliminar) {
+        const raw = parseInt(document.getElementById('inpPidCupoRapido')?.value, 10);
+        if (isNaN(raw) || raw <= 0) {
+          mostrarToast('⚠️ Ingresá un número de módulos mayor a 0');
+          return;
+        }
+        nuevoCupo = raw;
+      }
+
+      // Calcular módulos ya cubiertos en este instante para esa modalidad + cargo (no descuentan del cupo nuevo)
+      let modulosYaCubiertosBase = null;
+      if (nuevoCupo !== null) {
+        let sumaCubiertosActual = 0;
+        vacantes.forEach(v => {
+          if (norm(v.nivelModalidad) === norm(modalidadObj) && norm(v.cargo) === norm(cargoObj)) {
+            if (v.estaCubierta) {
+              sumaCubiertosActual += extraerNumeroModulos(v.modulos);
+            }
+          }
+        });
+        modulosYaCubiertosBase = sumaCubiertosActual;
+      }
+
+      const updates = {};
+      vacantes.forEach(v => {
+        if (norm(v.nivelModalidad) === norm(modalidadObj) && norm(v.cargo) === norm(cargoObj)) {
+          updates[`vacantes/${v.id}/cupoInicial`] = nuevoCupo;
+          updates[`vacantes/${v.id}/cupoModulosBase`] = modulosYaCubiertosBase;
+          updates[`vacantes/${v.id}/cupo`] = null;
+        }
+      });
+
+      db.ref().update(updates).then(() => {
+        mostrarToast(nuevoCupo ? `📊 Cupo fijado en ${nuevoCupo} mód. (rige desde ahora)` : '✅ Cupo quitado de la materia');
+        setTimeout(() => {
+          const cupoEl = document.getElementById('pidCupoResumen');
+          const items = vacantes.filter(x => x.codigoPid === pidCargaActual);
+          if (cupoEl && items.length > 0) {
+            cupoEl.innerHTML = construirHtmlControlCupoPid(items);
+          }
         }, 120);
       });
     }
