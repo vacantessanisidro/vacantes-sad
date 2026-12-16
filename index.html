@@ -216,6 +216,24 @@
     body.admin-mode .btn-admin-banner { display: inline-flex; }
     .btn-admin-banner:active { transform: scale(0.96); }
 
+    .btn-admin-excel {
+      display: none;
+      background: #16a34a;
+      border: 1px solid #86efac;
+      color: #ffffff;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35);
+    }
+    body.admin-mode .btn-admin-excel { display: inline-flex; }
+    .btn-admin-excel:active { transform: scale(0.96); }
+
     .btn-admin-lock {
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -1318,6 +1336,7 @@
         </div>
       </div>
       <div class="header-right-group">
+        <button class="btn-admin-excel" id="btnAdminExcel" onclick="descargarExcelCubiertoAdmin()" title="Descargar Excel de vacantes cubiertas">📥 <span class="refresh-text">Excel Cubierto</span></button>
         <button class="btn-admin-pid" id="btnCargaPid" onclick="abrirModalCargaPid()" title="Asignación rápida por PID">⚡ <span class="refresh-text">Carga PID</span></button>
         <button class="btn-admin-banner" id="btnBannerVivo" onclick="abrirModalBannerVivo()" title="Publicar PID y puntaje en vivo">📢 <span class="refresh-text">En Vivo</span></button>
         <button class="btn-admin-lock" id="btnAdminToggle" onclick="toggleAdminMode()">🔒 Admin</button>
@@ -1913,6 +1932,99 @@
         }
       });
       return conflictos;
+    }
+
+    function descargarExcelCubiertoAdmin() {
+      if (!isAdmin) {
+        alert("Esta función es exclusiva para administradores.");
+        return;
+      }
+
+      const cubiertas = vacantes
+        .filter(v => v.estaCubierta)
+        .sort((a, b) =>
+          compararNatural(a.nivelModalidad, b.nivelModalidad) ||
+          compararNatural(a.codigoPid, b.codigoPid) ||
+          compararNatural(a.escuela, b.escuela) ||
+          compararNatural(a.cargo, b.cargo)
+        );
+
+      if (cubiertas.length === 0) {
+        alert("Todavía no hay vacantes cubiertas para exportar.");
+        return;
+      }
+
+      if (typeof XLSX === 'undefined') {
+        alert("No se pudo cargar el generador de Excel. Revisá tu conexión a internet e intentá de nuevo.");
+        return;
+      }
+
+      const filasCubiertas = cubiertas.map((v, idx) => ({
+        "N°": idx + 1,
+        "Modalidad / Nivel": v.nivelModalidad,
+        "PID": v.codigoPid || "-",
+        "Materia / Cargo": v.cargo,
+        "Escuela": v.escuela,
+        "Curso / Div": [v.curso !== '-' ? v.curso : '', v.division !== '-' ? v.division : ''].filter(Boolean).join(' ') || '-',
+        "Módulos / Hs": v.modulos,
+        "Turno": v.turno,
+        "Revista": v.revista,
+        "Condición": v.soloTI ? "SOLO TI" : "TI y DD",
+        "Cubierto Por (Docente / DNI)": v.cubiertoPor,
+        "Puntaje": v.puntajeAsignado || "-",
+        "Lunes": v.lunes || "-",
+        "Martes": v.martes || "-",
+        "Miércoles": v.miercoles || "-",
+        "Jueves": v.jueves || "-",
+        "Viernes": v.viernes || "-",
+        "Dirección": v.direccion || "-",
+        "Cinta / Aviso": v.cintaEspecial || "-"
+      }));
+
+      const wsCubiertas = XLSX.utils.json_to_sheet(filasCubiertas);
+      wsCubiertas["!cols"] = [
+        { wch: 6 },  { wch: 18 }, { wch: 12 }, { wch: 28 }, { wch: 26 },
+        { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 11 },
+        { wch: 30 }, { wch: 12 }, { wch: 15 }, { wch: 15 }, { wch: 15 },
+        { wch: 15 }, { wch: 15 }, { wch: 26 }, { wch: 16 }
+      ];
+
+      // Segunda hoja: Resumen agrupado por Modalidad
+      const resumenMap = {};
+      cubiertas.forEach(v => {
+        const mod = v.nivelModalidad || "SIN MODALIDAD";
+        if (!resumenMap[mod]) {
+          resumenMap[mod] = { cargos: 0, modulos: 0 };
+        }
+        resumenMap[mod].cargos += 1;
+        resumenMap[mod].modulos += extraerNumeroModulos(v.modulos);
+      });
+
+      const filasResumen = Object.keys(resumenMap).sort(compararNatural).map(mod => ({
+        "Modalidad / Nivel": mod,
+        "Vacantes Cubiertas": resumenMap[mod].cargos,
+        "Total Módulos / Hs Cubiertos": resumenMap[mod].modulos
+      }));
+
+      const totalCargos = filasResumen.reduce((acc, r) => acc + r["Vacantes Cubiertas"], 0);
+      const totalModulos = filasResumen.reduce((acc, r) => acc + r["Total Módulos / Hs Cubiertos"], 0);
+      filasResumen.push({
+        "Modalidad / Nivel": "TOTAL GENERAL",
+        "Vacantes Cubiertas": totalCargos,
+        "Total Módulos / Hs Cubiertos": totalModulos
+      });
+
+      const wsResumen = XLSX.utils.json_to_sheet(filasResumen);
+      wsResumen["!cols"] = [{ wch: 24 }, { wch: 20 }, { wch: 28 }];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsCubiertas, "Vacantes Cubiertas");
+      XLSX.utils.book_append_sheet(wb, wsResumen, "Resumen por Modalidad");
+
+      const hoy = new Date();
+      const fechaStr = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+      XLSX.writeFile(wb, `Vacantes_Cubiertas_SAD_${fechaStr}.xlsx`);
+      mostrarToast(`📥 Excel descargado (${cubiertas.length} cubiertas)`);
     }
 
     function descargarExcelElecciones() {
